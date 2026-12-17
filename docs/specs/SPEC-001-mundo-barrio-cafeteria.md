@@ -2,11 +2,13 @@
 
 | Campo | Valor |
 | --- | --- |
-| Versión | 0.3 |
+| Versión | 0.3.1 |
 | Fecha | 17 de diciembre de 2026 |
 | Estado | Implementada (fase F1) |
 
 **Cambio respecto de 0.2:** se quitan custodio, credenciales, presupuesto, autorizaciones, sellado y aislamiento. El dataset se trata como lo que es: los registros continuos de operación y comportamiento de un negocio, que Buffalo puede consultar completos. La versión anterior queda en el historial, commit `20c85a6`.
+
+**Cambios de 0.3.1, tras la revisión de Astra:** agregar personal ya no altera la asistencia ni las suplencias de los demás; se rechazan turnos imposibles o duplicados; y el folio de comanda sigue el orden de emisión, no el de terminación. En `caso-01` solo cambian los folios y el orden de algunas filas de `comandas`.
 
 ## 1. Qué es
 
@@ -31,7 +33,7 @@ barrio → llegadas → fila → caja → barra → entrega → memoria y hábit
 | --- | --- | --- |
 | `pos` | Artículos cobrados, hora, pago y socio, si lo hay | Hora al minuto; algún artículo mal capturado; ventas sin registrar |
 | `comandas` | Bebidas pedidas, emisión, cierre y barista | Cierres en bloque o ausentes |
-| `sensor` | Entradas y personas en fila cada 5 minutos | Conteos con error |
+| `sensor` | Entradas y personas en fila cada 5 minutos | Conteos con error: cuando la fila está vacía, a veces marca una persona. En `caso-01`, casi la mitad de las lecturas con fila son falsas |
 | `inventario` | Compras, conteos al cierre y merma | Conteos redondeados y días sin contar; la merma de café y leche no se registra |
 | `turnos` | Entrada y salida reales de cada persona | — |
 | `precios` | Precio y fecha desde la que aplica | — |
@@ -58,6 +60,10 @@ Los patrones usados para ajustar no se usan también para comprobar.
 
 ## 6. Después de F1
 
+- Un caso congestionado: `caso-01` tiene solo 4 abandonos en la fila y no sirve para estudiar la paciencia.
+- Un encargado que reasigna personal según la fila.
+- Costos, salarios y margen.
+- Casos con el mismo síntoma y causas distintas.
 - Cambios internos del barrio: oficinas que cierran, obras, varios competidores.
 - Cancelaciones, pedidos para llevar y entregas a domicilio.
 - Adaptador en Buffalo-Lab: su SPEC-005 actual espera jornadas de 60 minutos y otros archivos.

@@ -16,6 +16,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qsl, unquote, urlsplit
 
+from .mundo import CambioInvalido
 from .registros import TABLAS, generar
 
 NUM = {"cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
@@ -130,6 +131,8 @@ class Almacen:
             e["id"] = hashlib.sha256(json.dumps(e, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
             try:
                 tablas = generar(cfg)[0]
+            except CambioInvalido as x:
+                raise Malo(str(x)) from None
             except (KeyError, TypeError, ValueError, AttributeError, IndexError, ZeroDivisionError):
                 raise Malo("el cambio no se pudo simular; revisa sus campos") from None
             carpeta = self.raiz / "experimentos"

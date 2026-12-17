@@ -9,6 +9,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from sdsc.api import servidor
+from sdsc.mundo import CambioInvalido
 from sdsc.registros import generar
 
 RAIZ = Path(__file__).parent.parent
@@ -76,6 +77,25 @@ class Mundo(unittest.TestCase):
         self.assertEqual([v["ticket"] for v in R["visitas"]], [v["ticket"] for v in self.R["visitas"]])
         self.assertLess(len(T["pos"]), len(self.T["pos"]))
         self.assertEqual(T["comandas"], self.T["comandas"])
+
+    def test_un_refuerzo_no_cambia_a_los_demas(self):
+        d = "2027-01-10"
+        base = [x for x in self.R["turnos"]]
+        self.assertTrue(any(x[1] == "suplente" for x in base))
+        for ini, fin in ((8, 10), (7, 13)):
+            R = con({"tipo": "plantilla", "desde": d, "agregar": [{"persona": "E08", "puesto": "caja", "inicio": ini, "fin": fin}]})[1]
+            # la hora exacta de salida depende de si queda trabajo; persona, puesto y entrada no
+            self.assertEqual([x[:4] for x in base], [x[:4] for x in R["turnos"] if x[1] != "E08"])
+
+    def test_turnos_imposibles(self):
+        for t in ({"persona": "E01", "puesto": "caja", "inicio": 8, "fin": 10}, {"persona": "E08", "puesto": "caja", "inicio": 10, "fin": 8}):
+            with self.assertRaises(CambioInvalido):
+                con({"tipo": "plantilla", "desde": "2027-01-10", "agregar": [t]})
+
+    def test_el_folio_de_comanda_sigue_la_emision(self):
+        c = self.T["comandas"]
+        self.assertEqual(c, sorted(c, key=lambda x: (x["fecha"], x["hora_emision"])))
+        self.assertEqual([x["comanda_id"] for x in c], sorted(x["comanda_id"] for x in c))
 
     def test_sin_personal_en_barra_termina(self):
         with self.assertRaises((TypeError, ValueError)):

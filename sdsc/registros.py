@@ -54,11 +54,10 @@ def registrar(cfg, R):
         T["pos"].append(grupos[k])
 
     # la pantalla de comandas se cierra cuando el barista se acuerda: a veces varias juntas, a veces nunca
-    num, espera = 0, {}
+    espera = {}
     for b in sorted(R["bebidas"], key=lambda b: (b["dia"], b["lista"], b["ticket"])):
         f, g = b["dia"], r(b["dia"], 2)
-        num += 1
-        fila = dict(comanda_id=f"C{num:06d}", ticket_id=b["ticket"], fecha=f, hora_emision=hhmm(b["emite"], True),
+        fila = dict(comanda_id="", ticket_id=b["ticket"], fecha=f, hora_emision=hhmm(b["emite"], True),
                     hora_cierre="", articulo=b["articulo"], barista_id=b["barista"])
         T["comandas"].append(fila)
         if g.random() < .03:
@@ -69,7 +68,10 @@ def registrar(cfg, R):
             for x in pend:
                 x["hora_cierre"] = hhmm(b["lista"], True)
             pend.clear()
-    T["comandas"].sort(key=lambda x: (x["fecha"], x["hora_emision"], x["comanda_id"]))
+    # el folio se asigna al emitir: no debe delatar en qué orden se terminaron las bebidas
+    T["comandas"].sort(key=lambda x: (x["fecha"], x["hora_emision"], x["ticket_id"], x["articulo"], x["hora_cierre"]))
+    for i, x in enumerate(T["comandas"], 1):
+        x["comanda_id"] = f"C{i:06d}"
 
     entran = {}
     for v in R["visitas"]:

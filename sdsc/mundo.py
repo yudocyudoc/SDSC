@@ -38,6 +38,10 @@ FESTIVOS = {"2027-01-01", "2027-02-01", "2027-03-15", "2027-03-25", "2027-03-26"
 ESTACION_S = 45  # segundos que una bebida ocupa una estación
 
 
+class CambioInvalido(ValueError):
+    """Un cambio de personal que no podría ocurrir."""
+
+
 def azar(semilla, dia, uso):
     return np.random.default_rng([semilla, dia + 1000, uso])
 
@@ -78,24 +82,60 @@ def vigentes(cfg, fecha, tipo):
     return [c for c in cfg["cambios"] if c["tipo"] == tipo and c["desde"] <= f <= c.get("hasta", "9999")]
 
 
+def revisar_plan(plan):
+    for t in plan:
+        if t["puesto"] not in ("caja", "barra") or not 0 <= t["inicio"] < t["fin"] <= 24 or t.get("ritmo", 1) <= 0:
+            raise CambioInvalido(f"turno imposible de {t['persona']}")
+        if any(o is not t and o["persona"] == t["persona"] and o["inicio"] < t["fin"] and o["fin"] > t["inicio"] for o in plan):
+            raise CambioInvalido(f"{t['persona']} tendría dos turnos a la vez")
+
+
+def indispensable(t, plan):
+    """Sin esta persona, el puesto abriría vacío o quedaría solo más de una hora.
+
+    Menos de una hora no cuenta: quien sale espera a su relevo.
+    """
+    libre, hasta = 0, t["inicio"]
+    otros = sorted((o["inicio"], o["fin"]) for o in plan if o is not t and o["puesto"] == t["puesto"])
+    if not any(a <= t["inicio"] < b for a, b in otros):
+        return True
+    for a, b in otros + [(t["fin"], t["fin"])]:
+        libre = max(libre, min(a, t["fin"]) - hasta)
+        hasta = max(hasta, b)
+    return libre > 1
+
+
 def turnos_del_dia(cfg, fecha, d):
-    """Turnos reales. Si falta alguien y el puesto queda vacío, otra persona lo cubre."""
+    """Turnos reales. Cada quien falta o llega tarde por su cuenta; lo indispensable se cubre.
+
+    Agregar a alguien no cambia las reglas de quienes ya estaban. Quitar a alguien sí puede volver
+    indispensables a sus compañeros de puesto.
+    """
     dom = fecha.weekday() == 6
     plan = [dict(t) for t in cfg["turnos"] if dom == t.get("domingo", False)]
+    for t in plan:
+        t["clave"] = indispensable(t, plan)
     for c in vigentes(cfg, fecha, "plantilla"):
+        puestos = {t["puesto"] for t in plan if t["persona"] in c.get("quitar", [])}
         plan = [t for t in plan if t["persona"] not in c.get("quitar", [])]
         plan += [dict(t) for t in c.get("agregar", []) if dom == t.get("domingo", False)]
-    salen = []
+        for t in plan:
+            if "clave" not in t or t["puesto"] in puestos:
+                t["clave"] = indispensable(t, plan)
+    revisar_plan(plan)
+    salen, faltan = [], []
     for t in plan:
         r = np.random.default_rng([cfg["semilla"], d + 1000, 3, crc32(t["persona"].encode())])
         falta, tarde = r.random() < 0.025, max(0, r.normal(1, 4)) * 60
-        ini, fin = t["inicio"] * 3600, t["fin"] * 3600
-        solo = sum(o["puesto"] == t["puesto"] and o["inicio"] < t["fin"] and o["fin"] > t["inicio"] for o in plan) == 1
-        if falta and not solo:
+        if falta and not t["clave"]:
+            faltan.append(t)
             continue
         salen.append({"persona": "suplente" if falta else t["persona"], "puesto": t["puesto"],
-                      "ini": ini + (0 if solo else tarde), "fin": fin,
+                      "ini": t["inicio"] * 3600 + (0 if t["clave"] else tarde), "fin": t["fin"] * 3600,
                       "ritmo": 1.15 if falta else t.get("ritmo", 1.0)})
+    for t in faltan:  # si faltaron todos los de un puesto, alguien suple al primero
+        if not any(x["puesto"] == t["puesto"] and x["ini"] < t["fin"] * 3600 and x["fin"] > t["inicio"] * 3600 for x in salen):
+            salen.append({"persona": "suplente", "puesto": t["puesto"], "ini": t["inicio"] * 3600, "fin": t["fin"] * 3600, "ritmo": 1.15})
     return salen
 
 
