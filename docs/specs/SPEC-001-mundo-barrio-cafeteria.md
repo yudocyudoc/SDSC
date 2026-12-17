@@ -3,11 +3,14 @@
 | Campo | Valor |
 | --- | --- |
 | Estado | Borrador |
-| Versión | 0.1 |
+| Versión | 0.2 |
 | Fecha | 17 de diciembre de 2026 |
 | Autoriza implementación | No. Solo una versión aprobada la autoriza |
+| Forma de intercambio | [`api/openapi.yaml`](../../api/openapi.yaml), versión 0.2.0 |
 | Consumidor previsto | Buffalo-Lab, mediante un importador que aún no existe (sección 13) |
 | Antecedente | Contrato público del mundo `caf-411eee5c4607` y SPEC-005 de Buffalo-Lab, commit `c95babe` |
+
+**Cambios respecto de 0.1:** el acceso pasa de archivos entregados a una API (sección 8.1, R36 a R47, y A34 a A46). El costo de las observaciones se define por fecha y se cobra al autorizarlas (R15). Los decimales de las solicitudes viajan como texto para que el hash no dependa del lenguaje (R20). Los requisitos de 0.1 conservan su número.
 
 ## 1. Propósito
 
@@ -26,7 +29,7 @@ La investigación recibe únicamente la capa 3. Así se puede preguntar qué se 
 
 ## 2. Alcance
 
-**Incluye:** las entidades y la semántica pública del mundo; las familias de mecanismos; los observables y sus defectos; las intervenciones; el protocolo de entregas; la definición operativa de acierto; y las reglas de procedencia y calibración.
+**Incluye:** las entidades y la semántica pública del mundo; las familias de mecanismos; los observables y sus defectos; las intervenciones; el protocolo de entregas y el acceso por API; la definición operativa de acierto; y las reglas de procedencia y calibración.
 
 **No incluye:**
 
@@ -143,7 +146,7 @@ El código `COM` de esta tabla es una entrega; el de la sección 5, una familia.
 
 **R14. Sin filtraciones.** Ninguna entrega debe contener nombres de mecanismos, identificadores internos, abandonos no observables ni otra variable de la capa 4. Los identificadores deben ser opacos y no deben correlacionar con la configuración.
 
-**R15. Costo y disponibilidad.** E0 debe publicar el costo en puntos y la disponibilidad de cada entrega. Si algo no existe en el caso, el custodio responde `no_disponible`; no debe improvisarlo.
+**R15. Costo y disponibilidad.** E0 debe publicar la disponibilidad de cada entrega, si es inicial o requiere autorización, y su costo en puntos por fecha. Si algo no existe en el caso, el custodio responde `no_disponible`; no debe improvisarlo.
 
 ## 7. Intervenciones
 
@@ -180,9 +183,56 @@ El código `COM` de esta tabla es una entrega; el de la sección 5, una familia.
 
 Métricas de la primera versión, siempre calculadas a partir de `obs:POS`: `tickets_total`, `unidades_total` e `ingreso_total`. En modo `pareado`, el valor predicho es intervención menos referencia. En modo `campo`, es el nivel observado durante la ventana.
 
-**R20. Sellado.** El custodio debe guardar el SHA-256 de la solicitud antes de calcular E4 y devolverlo en el resultado. La serialización es JSON UTF-8 con claves ordenadas, separadores `,` y `:`, sin escapar caracteres no ASCII y sin `NaN` ni infinitos. Repetir una solicitud válida devuelve el mismo resultado. Una solicitud mal formada no consume presupuesto.
+**R20. Sellado.** El custodio debe guardar el SHA-256 de la solicitud antes de calcular E4 y devolverlo en el resultado. La serialización es JSON UTF-8 con claves ordenadas, separadores `,` y `:`, sin escapar caracteres no ASCII. Los enteros se escriben como números JSON; los decimales, como texto sin exponente ni ceros sobrantes (`"0.24"`, `"42"`). Repetir una solicitud válida devuelve el mismo resultado. Una solicitud mal formada no consume presupuesto.
 
 **R21. Reproducibilidad.** Con el mismo generador, configuración, semilla y solicitud, los archivos entregados deben ser idénticos byte a byte en el entorno declarado por el custodio.
+
+### 8.1 Acceso por API
+
+La API permite pedir solo los datos necesarios. Por ejemplo, los registros de inventario de los primeros diez días de un mes:
+
+```http
+GET /v1/casos/dev-0001/observaciones/INV?desde=2027-03-01&hasta=2027-03-10&insumo=leche
+```
+
+La respuesta contiene los conteos y las compras **registrados** en esas fechas, no la existencia real de cada día. Si hubo conteo los días 1 y 8, la investigación debe estimar los demás.
+
+| Operación | Entrega | Credencial |
+| --- | --- | --- |
+| `GET /casos/{case_id}` | E0 | Lectura |
+| `GET /casos/{case_id}/estado` | Presupuesto y trámites | Lectura |
+| `POST /casos/{case_id}/autorizaciones` | Habilita E2 | Investigador |
+| `GET /casos/{case_id}/observaciones/{entrega}` | E1 y E2 | Lectura |
+| `POST /casos/{case_id}/experimentos` | E3 | Lectura |
+| `POST /casos/{case_id}/experimentos/{experiment_id}/decision` | Aprueba o rechaza E3 | Investigador |
+| `GET /casos/{case_id}/experimentos/{experiment_id}` | E4 | Lectura |
+| `GET /casos/{case_id}/experimentos/{experiment_id}/observaciones/POS` | Registros de E4 | Lectura |
+
+E5 queda fuera de la API en esta versión: el custodio la entrega por separado después del cierre.
+
+**R36. Contrato cerrado.** `api/openapi.yaml` define rutas, campos y errores. Si contradice esta especificación, prevalece la especificación. El servidor debe rechazar campos y parámetros desconocidos, y los filtros que no correspondan a la entrega. E0 no debe cambiar después de publicarse.
+
+**R37. Consultar no tiene efectos.** Una petición `GET` no debe gastar presupuesto, cambiar el mundo ni adelantar el tiempo. Los mismos filtros deben devolver las mismas filas, en el mismo orden y con el mismo hash.
+
+**R38. Cobro al autorizar.** Las entregas iniciales no requieren autorización. Las demás se habilitan por entrega y rango de fechas, con un motivo y una referencia a la necesidad registrada. La unidad de cobro es una fecha disponible de una entrega, sin importar los filtros posteriores. Una fecha ya autorizada no se vuelve a cobrar; dividir un rango cuesta lo mismo que pedirlo completo. Si el presupuesto no alcanza, la petición se rechaza entera y sin cobro.
+
+**R39. Sin futuro.** E0 debe publicar una `fecha_corte`. Una consulta que incluya una fecha posterior debe rechazarse completa, sin recortarla en silencio. Los datos posteriores solo existen dentro de un experimento completado y hasta el final de su ventana.
+
+**R40. Dos credenciales.** La credencial de lectura consulta y envía solicitudes. Solo la de investigador autoriza observaciones y decide experimentos. La credencial de investigador no debe estar en el entorno, las herramientas ni el contexto del proponente. El custodio debe conservar una bitácora de peticiones, decisiones y cobros. *(La API verifica la credencial, no que una persona la esté usando)*
+
+**R41. Filtrar sí, analizar no.** La API debe entregar registros y no promedios, interpolaciones, estados estimados ni diagnósticos. Los filtros actúan sobre el valor registrado: si un artículo quedó mal capturado, aparece bajo el valor erróneo. Las únicas cifras calculadas son las métricas de E4 definidas en R19.
+
+**R42. Extracto verificable.** Cada respuesta de observaciones debe incluir la consulta normalizada, su `extracto_id`, el total de filas y el SHA-256 de las filas de **todas** las páginas, con la serialización de R20. `extracto_id` es el SHA-256 de la consulta normalizada. Paginar no debe omitir, repetir ni reordenar filas. Un extracto sin filas es válido; el servidor no debe indicar si falta un registro por un defecto.
+
+**R43. El consumidor conserva lo que usa.** El consumidor no necesita descargar el dataset completo, pero debe guardar cada extracto usado como evidencia, con todas sus filas, consulta y hash verificado. Un análisis no debe depender de volver a consultar la API.
+
+**R44. Sellar, aprobar y ejecutar.** Enviar una solicitud la sella con su hash, pero no la ejecuta ni cobra. La decisión debe citar ese hash. Solo aprobar gasta presupuesto e inicia la ejecución. Un `experiment_id` no puede reutilizarse con otro contenido y una decisión no puede cambiarse. Ningún resultado parcial debe ser visible. Si la ejecución falla por una causa técnica, debe repetirse sin otro cobro y con el mismo resultado.
+
+**R45. Experimentos independientes.** Cada experimento debe partir del mismo estado en `fecha_corte` e iniciar después de ella. Sus efectos no se acumulan en el caso base ni en otros experimentos.
+
+**R46. Errores sin filtraciones.** Los errores deben usar los códigos del contrato. No deben contener trazas, rutas internas, parámetros, nombres de mecanismos activos ni indicios de que una hipótesis sea correcta. En modo `campo`, el servidor no debe revelar una ejecución de referencia.
+
+**R47. Aislamiento del despliegue.** En un caso de evaluación, el proponente no debe tener acceso al servidor, su base de datos, sus registros, su repositorio ni la cuenta donde se aloja, incluido el acceso indirecto por conectores. La API por sí sola no garantiza ese aislamiento. La primera implementación debe correr en local y con un caso de desarrollo.
 
 ## 9. Qué cuenta como verdad y como acierto
 
@@ -313,6 +363,19 @@ Los criterios sobre el generador se ejecutan con casos de desarrollo. El custodi
 | A31 | Comparar un caso de evaluación con los datasets usados | No hay series, nombres, fechas ni precios copiados | R33 |
 | A32 | Buscar la advertencia en entregas e informes | Está presente; ningún texto afirma validez en cafeterías reales | R34 |
 | A33 | Comparar el menú de E0 con la fase declarada | Todo lo ofrecido está implementado en esa fase | R35 |
+| A34 | Validar `api/openapi.yaml`; enviar un campo, un parámetro y un filtro no admitidos | El contrato es válido; hay rechazo en cada caso | R36 |
+| A35 | Repetir una consulta antes y después de otras consultas y de un experimento | Mismas filas, orden y hash; presupuesto y mundo sin cambios | R37, R45 |
+| A36 | Autorizar diez días juntos o uno por uno, repetir un día y cambiar filtros | El costo total es el mismo en ambos casos; ni la repetición ni los filtros cobran | R38 |
+| A37 | Autorizar más de lo que permite el presupuesto | Rechazo completo, sin cobro ni acceso parcial | R38 |
+| A38 | Consultar un rango que cruza `fecha_corte` | `SDSC-FUTURO`; no se devuelven filas | R39 |
+| A39 | Autorizar y aprobar con la credencial de lectura; revisar el entorno del proponente | Rechazo en ambos casos; la otra credencial no está presente; la bitácora conserva los intentos | R40 |
+| A40 | Pedir un promedio y filtrar un artículo mal capturado | El promedio se rechaza; el registro aparece bajo el valor capturado | R41 |
+| A41 | Recorrer un extracto con dos tamaños de página y recalcular su hash | Mismas filas y hash, iguales al declarado | R42 |
+| A42 | Consultar fechas sin registros por un defecto de omisión | Extracto vacío válido, sin señal del defecto | R13, R42 |
+| A43 | Apagar la API y repetir un análisis | Se reproduce con los extractos guardados | R43 |
+| A44 | Enviar una solicitud, consultarla antes de aprobar, aprobar con otro hash y aprobar con el correcto | Sin resultado ni cobro hasta la última acción | R44 |
+| A45 | Reutilizar un id con otro contenido, cambiar una decisión y simular una falla técnica | Conflicto en los dos primeros; la repetición no cobra y da el mismo resultado | R44 |
+| A46 | Provocar cada error y auditar los accesos del proponente | Solo hay códigos públicos; ningún conector llega al servidor o a sus datos | R46, R47 |
 
 ## 15. Decisiones abiertas
 
@@ -321,3 +384,4 @@ Los criterios sobre el generador se ejecutan con casos de desarrollo. El custodi
 3. **Valores de E0.** Faltan `k`, `n`, el umbral de relevancia, los costos y el presupuesto. Conviene fijarlos con un caso de desarrollo de F1.
 4. **Nivel de demanda local.** Sin un POS local, será `SUPUESTO`. Entre dos y cuatro semanas de datos ayudarían a fijar niveles, aunque no estacionalidad ni lealtad.
 5. **Modo inicial.** Se propone `pareado` en F1, para depurar el contrato, y `campo` desde F2.
+6. **Alojamiento.** Se propone empezar en local. Antes de usar un servicio en la nube hay que decidir una cuenta a la que el proponente no tenga acceso.

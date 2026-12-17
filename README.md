@@ -2,11 +2,12 @@
 
 Mundo sintético barrio–cafetería para probar investigaciones de dinámica de sistemas cuando no hay datos reales con suficiente detalle.
 
-**Estado:** especificación en borrador. No hay generador ni datos.
+**Estado:** especificación en borrador. No hay generador, servidor ni datos.
 
 | Especificación | Contenido | Estado |
 | --- | --- | --- |
-| [SPEC-001](docs/specs/SPEC-001-mundo-barrio-cafeteria.md) | Contrato público, procedencia y calibración | Borrador 0.1 |
+| [SPEC-001](docs/specs/SPEC-001-mundo-barrio-cafeteria.md) | Contrato público, acceso por API, procedencia y calibración | Borrador 0.2 |
+| [OpenAPI](api/openapi.yaml) | Rutas, campos y errores de la API | Borrador 0.2.0 |
 
 ## Reglas
 
