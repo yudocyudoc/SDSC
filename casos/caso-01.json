@@ -1,0 +1,109 @@
+{
+  "id": "caso-01",
+  "semilla": 20270104,
+  "inicio": "2027-01-04",
+  "fin": "2027-07-04",
+  "personas": 4000,
+  "estaciones": 2,
+  "boca_a_boca": 0.02,
+  "turnos": [
+    {
+      "persona": "E01",
+      "puesto": "caja",
+      "inicio": 7,
+      "fin": 14,
+      "ritmo": 1.0
+    },
+    {
+      "persona": "E02",
+      "puesto": "barra",
+      "inicio": 7,
+      "fin": 14,
+      "ritmo": 1.0
+    },
+    {
+      "persona": "E03",
+      "puesto": "barra",
+      "inicio": 7,
+      "fin": 13,
+      "ritmo": 1.05
+    },
+    {
+      "persona": "E04",
+      "puesto": "caja",
+      "inicio": 14,
+      "fin": 20,
+      "ritmo": 1.05
+    },
+    {
+      "persona": "E05",
+      "puesto": "barra",
+      "inicio": 14,
+      "fin": 20,
+      "ritmo": 1.0
+    },
+    {
+      "persona": "E06",
+      "puesto": "caja",
+      "inicio": 8,
+      "fin": 15,
+      "ritmo": 1.1,
+      "domingo": true
+    },
+    {
+      "persona": "E05",
+      "puesto": "barra",
+      "inicio": 8,
+      "fin": 15,
+      "ritmo": 1.0,
+      "domingo": true
+    }
+  ],
+  "cambios": [
+    {
+      "tipo": "proveedor",
+      "desde": "2027-02-08",
+      "hasta": "2027-02-21",
+      "insumo": "leche_ml",
+      "surtido": 0.4,
+      "retraso": 2
+    },
+    {
+      "tipo": "plantilla",
+      "desde": "2027-03-08",
+      "quitar": [
+        "E02"
+      ],
+      "agregar": [
+        {
+          "persona": "E07",
+          "puesto": "barra",
+          "inicio": 7,
+          "fin": 14,
+          "ritmo": 1.45
+        }
+      ]
+    },
+    {
+      "tipo": "precio",
+      "desde": "2027-04-19",
+      "factor": 1.07,
+      "articulos": [
+        "capuchino",
+        "latte",
+        "latte_avena"
+      ]
+    },
+    {
+      "tipo": "competencia",
+      "desde": "2027-05-10",
+      "fuerza": 0.5
+    },
+    {
+      "tipo": "registro",
+      "desde": "2027-06-07",
+      "hasta": "2027-06-20",
+      "fraccion_perdida": 0.12
+    }
+  ]
+}

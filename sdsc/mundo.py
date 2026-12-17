@@ -1,0 +1,338 @@
+"""Simulador del barrio y la barra. Devuelve lo que pasó; `registros.py` decide qué quedó registrado.
+
+Cada fuente de azar depende de (semilla, día, uso) y se asigna por persona. Así, un cambio en la
+cafetería no altera el azar de los demás días ni de las demás personas.
+"""
+import heapq
+from collections import deque
+from datetime import date, timedelta
+from zlib import crc32
+
+import numpy as np
+
+CALENTAMIENTO = 140  # días previos que se simulan y se descartan
+TIPOS = ["oficina", "residente", "estudiante", "freelance"]
+
+# artículo: precio, segundos de manos, estaciones de espresso, receta
+MENU = {
+    "espresso": (38, 38, 1, {"cafe_g": 18, "vasos": 1}),
+    "americano": (45, 48, 1, {"cafe_g": 18, "vasos": 1}),
+    "capuchino": (62, 86, 1, {"cafe_g": 18, "leche_ml": 180, "vasos": 1}),
+    "latte": (65, 88, 1, {"cafe_g": 18, "leche_ml": 260, "vasos": 1}),
+    "latte_avena": (78, 90, 1, {"cafe_g": 18, "avena_ml": 260, "vasos": 1}),
+    "chocolate": (60, 80, 0, {"chocolate_g": 30, "leche_ml": 250, "vasos": 1}),
+    "te": (42, 35, 0, {"te_pza": 1, "vasos": 1}),
+    "concha": (28, 0, 0, {"concha_pza": 1}),
+    "croissant": (42, 0, 0, {"croissant_pza": 1}),
+    "sandwich": (95, 0, 0, {"sandwich_pza": 1}),
+}
+BEBIDAS = [a for a, v in MENU.items() if v[1] > 0]
+COMIDAS = [a for a, v in MENU.items() if v[1] == 0]
+# insumo: (punto de pedido, nivel objetivo, días de entrega). El pan llega cada mañana.
+INSUMOS = {
+    "cafe_g": (11000, 26000, 2), "leche_ml": (52000, 110000, 1), "avena_ml": (9000, 22000, 2),
+    "chocolate_g": (1200, 4000, 3), "te_pza": (50, 200, 3), "vasos": (700, 2500, 2),
+}
+PAN = {"concha_pza": 45, "croissant_pza": 35, "sandwich_pza": 22}
+FESTIVOS = {"2027-01-01", "2027-02-01", "2027-03-15", "2027-03-25", "2027-03-26", "2027-05-01", "2027-09-16"}
+ESTACION_S = 45  # segundos que una bebida ocupa una estación
+
+
+def azar(semilla, dia, uso):
+    return np.random.default_rng([semilla, dia + 1000, uso])
+
+
+def horario(fecha):
+    return (8 * 3600, 15 * 3600) if fecha.weekday() == 6 else (7 * 3600, 20 * 3600)
+
+
+def poblacion(cfg):
+    n, r = cfg["personas"], azar(cfg["semilla"], -999, 0)
+    tipo = r.choice(4, n, p=[0.40, 0.33, 0.15, 0.12])
+    hora = np.array([8.6, 11.0, 13.5, 11.5])[tipo] + r.normal(0, np.array([0.7, 2.9, 2.8, 2.2])[tipo])
+    tarde = (tipo != 0) & (r.random(n) < 0.42)  # café y pan de la tarde
+    hora = np.where(tarde, r.normal(17.9, 0.9, n), hora)
+    gusto = np.array([r.dirichlet([0.35, 1.3, 1.1, 1.5, 0.5, 0.4, 0.4]) for _ in range(n)])
+    return {
+        "tipo": tipo, "hora": hora, "gusto": gusto.cumsum(1),
+        "ganas": r.normal(-4.35, 1.0, n),
+        "paciencia": r.lognormal(np.log(7.5), 0.4, n) * np.where(tipo == 0, 0.85, 1.15),
+        "sens_precio": r.lognormal(0, 0.4, n) * np.where(tipo == 2, 1.6, 1.0),
+        "come": r.beta(2, 5, n), "socio": r.random(n) < 0.18,
+        "cerca_rival": r.random(n), "vinculos": r.integers(0, n, (n, 6)),
+        "hibrido": r.random(n),
+        "habito": r.beta(1, 4, n), "memoria": np.full(n, 3.5), "calidad": np.ones(n),
+    }
+
+
+def clima(semilla, d, fecha):
+    r = azar(semilla, d, 1)
+    p = [.05, .06, .10, .22, .42, .68, .72, .72, .65, .35, .12, .05][fecha.month - 1]
+    lluvia = round(float(r.gamma(1.6, 5)), 1) if r.random() < p else 0.0
+    base = [22, 24, 26, 27, 27, 25, 24, 24, 23, 23, 22, 21][fecha.month - 1]
+    return lluvia, round(float(base + r.normal(0, 1.8)), 1)
+
+
+def vigentes(cfg, fecha, tipo):
+    f = fecha.isoformat()
+    return [c for c in cfg["cambios"] if c["tipo"] == tipo and c["desde"] <= f <= c.get("hasta", "9999")]
+
+
+def turnos_del_dia(cfg, fecha, d):
+    """Turnos reales. Si falta alguien y el puesto queda vacío, otra persona lo cubre."""
+    dom = fecha.weekday() == 6
+    plan = [dict(t) for t in cfg["turnos"] if dom == t.get("domingo", False)]
+    for c in vigentes(cfg, fecha, "plantilla"):
+        plan = [t for t in plan if t["persona"] not in c.get("quitar", [])]
+        plan += [dict(t) for t in c.get("agregar", []) if dom == t.get("domingo", False)]
+    salen = []
+    for t in plan:
+        r = np.random.default_rng([cfg["semilla"], d + 1000, 3, crc32(t["persona"].encode())])
+        falta, tarde = r.random() < 0.025, max(0, r.normal(1, 4)) * 60
+        ini, fin = t["inicio"] * 3600, t["fin"] * 3600
+        solo = sum(o["puesto"] == t["puesto"] and o["inicio"] < t["fin"] and o["fin"] > t["inicio"] for o in plan) == 1
+        if falta and not solo:
+            continue
+        salen.append({"persona": "suplente" if falta else t["persona"], "puesto": t["puesto"],
+                      "ini": ini + (0 if solo else tarde), "fin": fin,
+                      "ritmo": 1.15 if falta else t.get("ritmo", 1.0)})
+    return salen
+
+
+def simular(cfg):
+    ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
+    s, n, P = cfg["semilla"], cfg["personas"], poblacion(cfg)
+    hab, mem, cal = P["habito"], P["memoria"], P["calidad"]
+    stock = {k: float(v[1]) for k, v in INSUMOS.items()} | {k: 0.0 for k in PAN}
+    en_camino, compras28 = [], deque(maxlen=28)
+    vendido_pan = {k: deque([v * 0.8] * 4, maxlen=4) for k, v in PAN.items()}
+    R = {k: [] for k in ("visitas", "lineas", "bebidas", "inventario", "turnos", "dias", "fila")}
+    num = 0
+    for d in range(-CALENTAMIENTO, (fin - ini).days + 1):
+        f = ini + timedelta(days=d)
+        fs, real, dow = f.isoformat(), d >= 0, f.weekday()
+        abre, cierra = horario(f)
+        lluvia, temp = clima(s, d, f)
+        festivo = fs in FESTIVOS
+        # --- mañana: llegan compras y pan ---
+        apertura = dict(stock)
+        entra = dict.fromkeys(stock, 0.0)
+        for x in [x for x in en_camino if x[0] <= d]:
+            entra[x[1]] += x[2]
+            en_camino.remove(x)
+        for k, base in PAN.items():
+            entra[k] += round(1.12 * np.mean(vendido_pan[k])) + 3 if not festivo else base // 3
+        for k, v in entra.items():
+            stock[k] += v
+        # --- quién decide venir ---
+        precio = {a: v[0] for a, v in MENU.items()}
+        for c in vigentes(cfg, f, "precio"):
+            for a in c.get("articulos", list(MENU)):
+                precio[a] = int(round(precio[a] * c["factor"]))
+        rel = np.mean([precio[a] / MENU[a][0] for a in BEBIDAS])
+        u = P["ganas"] + 3.4 * hab - 1.1 * mem / P["paciencia"] + 2.0 * (cal - 1)
+        u = u - 1.7 * P["sens_precio"] * (rel - 1) - 0.035 * min(lluvia, 20)
+        t = P["tipo"]
+        u = u + np.array([[.35, -.15, .15, .1], [-2.4, .35, -.5, 0], [-3.2, .3, -1.2, -.3]])[0 if dow < 5 else dow - 4][t]
+        if festivo:
+            u = u + np.array([-2.8, -.2, -1.2, -.4])[t]
+        for c in vigentes(cfg, f, "competencia"):
+            u = u - c["fuerza"] * P["cerca_rival"]
+        r = azar(s, d, 2)
+        uno, hora, gusto, come, pide2, ruido, paga, svc = (r.random(n), r.normal(0, .42, n), r.random(n),
+            r.random((n, 2)), r.random(n), r.lognormal(0, .25, n), r.random(n), r.lognormal(0, .28, (n, 4)))
+        viene = uno < 1 / (1 + np.exp(-u))
+        for c in vigentes(cfg, f, "oficinas"):
+            viene &= ~((t == 0) & (P["hibrido"] < c["fraccion"]))
+        llega = (P["hora"] + hora) * 3600
+        viene &= (llega >= abre) & (llega < cierra - 300)
+        quien = np.flatnonzero(viene)
+        calidad_hoy = min([c["nivel"] for c in vigentes(cfg, f, "calidad")], default=1.0)
+        # --- operación por eventos ---
+        turnos = turnos_del_dia(cfg, f, d)
+        V, Q, fila, cola = {}, [], deque(), deque()
+        libres = {"caja": [], "barra": []}
+        est_libres = min([c["numero"] for c in vigentes(cfg, f, "estaciones")][-1:], default=cfg["estaciones"])
+        sec, consumo, ventas_pan = 0, dict.fromkeys(stock, 0.0), dict.fromkeys(PAN, 0)
+
+        def ev(tt, que, dato):
+            nonlocal sec
+            sec += 1
+            heapq.heappush(Q, (tt, sec, que, dato))
+
+        for i in quien:
+            ev(float(llega[i]), "llega", int(i))
+        for x in turnos:
+            x["activo"] = False
+            ev(x["ini"], "entra", x)
+            ev(x["fin"], "sale", x)
+        for m in range(abre, cierra, 300):
+            ev(m, "foto", m)
+
+        def hay(a):
+            return all(stock[k] >= q for k, q in MENU[a][3].items())
+
+        def cobrar(tt, i):
+            """Elige artículos según lo disponible. Devuelve las líneas o [] si no halló lo que quería."""
+            b = BEBIDAS[min(int(np.searchsorted(P["gusto"][i], gusto[i])), 6)]
+            if not hay(b):
+                b = next((x for x in ("americano", "te") if hay(x)), None) if pide2[i] < .5 else None
+            out = [b] if b else []
+            if b and pide2[i] > .86 and hay(b):
+                out.append(b)
+            if come[i, 0] < P["come"][i] * .9:
+                c = COMIDAS[0 if come[i, 1] < .45 else 1 if come[i, 1] < .8 else 2]
+                if hay(c):
+                    out.append(c)
+            hechos = []
+            for a in out:
+                if not hay(a):
+                    continue
+                for k, q in MENU[a][3].items():
+                    usa = min(stock[k], q * (svc[i, 3] ** .3 * 1.05 if k.endswith(("_g", "_ml")) else 1))
+                    stock[k] -= usa
+                    consumo[k] += usa
+                    if k in PAN:
+                        ventas_pan[k] += 1
+                hechos.append(a)
+            return hechos
+
+        def avanzar(tt):
+            nonlocal est_libres, num
+            while fila and libres["caja"]:
+                i = fila.popleft()
+                if V[i]["resultado"]:
+                    continue
+                x = libres["caja"].pop(0)
+                V[i]["atiende"] = tt
+                ev(tt + 52 * x["ritmo"] * svc[i, 0], "cobrado", (i, x))
+            while cola and libres["barra"]:
+                lote = [cola[0]]  # dos bebidas iguales seguidas se preparan juntas
+                if len(cola) > 1 and cola[1]["articulo"] == cola[0]["articulo"]:
+                    lote.append(cola[1])
+                pide = sum(MENU[b["articulo"]][2] for b in lote)
+                if pide > est_libres:
+                    if est_libres < 1 or len(lote) == 1:
+                        break
+                    lote, pide = lote[:1], MENU[lote[0]["articulo"]][2]
+                for _ in lote:
+                    cola.popleft()
+                x = libres["barra"].pop(0)
+                est_libres -= pide
+                dur = sum(MENU[b["articulo"]][1] * svc[b["persona"], 1 + j % 2] * (1 if j == 0 else .55) for j, b in enumerate(lote)) * x["ritmo"]
+                for b in lote:
+                    b.update(inicio=tt, barista=x["persona"])
+                if pide:
+                    ev(tt + min(ESTACION_S, dur), "estacion", pide)
+                ev(tt + dur, "lista", (lote, x))
+
+        while Q:
+            tt, _, que, z = heapq.heappop(Q)
+            if que == "llega":
+                v = V[z] = {"dia": fs, "persona": z, "llega": tt, "resultado": "", "ticket": "", "atiende": None, "paga": None, "entrega": None, "espera_min": None}
+                formados = sum(not V[i]["resultado"] for i in fila)
+                estima = (formados * 55 / max(1, len([x for x in turnos if x["activo"] and x["puesto"] == "caja"])) + len(cola) * 45) / 60
+                if estima > P["paciencia"][z] * ruido[z] * .8:
+                    v.update(resultado="no_se_formo", espera_min=estima)
+                else:
+                    fila.append(z)
+                    ev(tt + P["paciencia"][z] * 60 * ruido[z], "harto", z)
+            elif que == "harto":
+                if not V[z]["resultado"] and V[z]["atiende"] is None:
+                    V[z].update(resultado="abandono", espera_min=(tt - V[z]["llega"]) / 60)
+            elif que == "cobrado":
+                i, x = z
+                arts = cobrar(tt, i)
+                if arts:
+                    num += 1
+                    tk = f"T{num:06d}"
+                    V[i].update(resultado="compro", ticket=tk, paga=tt, pend=0)
+                    for a in arts:
+                        if real:
+                            R["lineas"].append((fs, tk, tt, a, precio[a], "tarjeta" if paga[i] < .68 else "efectivo", i if P["socio"][i] else None, x["persona"]))
+                        if a in BEBIDAS:
+                            V[i]["pend"] += 1
+                            cola.append({"dia": fs, "ticket": tk, "articulo": a, "persona": i, "emite": tt})
+                    if not V[i]["pend"]:
+                        V[i].update(entrega=tt, espera_min=(tt - V[i]["llega"]) / 60)
+                else:
+                    V[i].update(resultado="sin_producto", espera_min=(tt - V[i]["llega"]) / 60)
+                if x["activo"]:
+                    libres["caja"].append(x)
+            elif que == "estacion":
+                est_libres += z
+            elif que == "lista":
+                lote, x = z
+                for b in lote:
+                    b["lista"] = tt
+                    if real:
+                        R["bebidas"].append(b)
+                    v = V[b["persona"]]
+                    v["pend"] -= 1
+                    if not v["pend"]:
+                        v.update(entrega=tt, espera_min=(tt - v["llega"]) / 60)
+                if x["activo"]:
+                    libres["barra"].append(x)
+            elif que == "entra":
+                z["activo"] = True
+                libres[z["puesto"]].append(z)
+            elif que == "sale":
+                # nadie deja el puesto vacío con trabajo pendiente: el último se queda hasta terminar
+                otros = any(o["activo"] and o is not z and o["puesto"] == z["puesto"] for o in turnos)
+                if not otros and tt < cierra + 7200 and (fila or cola or any(e[2] in ("llega", "cobrado", "lista") for e in Q)):
+                    ev(tt + 60, "sale", z)
+                else:
+                    z["activo"], z["salio"] = False, tt
+                    if z in libres[z["puesto"]]:
+                        libres[z["puesto"]].remove(z)
+            elif que == "foto" and real:
+                R["fila"].append((fs, z, sum(not V[i]["resultado"] for i in fila), len(cola)))
+            avanzar(tt)
+        # --- memoria y hábito ---
+        hab *= .988
+        compra_hoy = np.zeros(n, bool)
+        idos = np.array(list(V), int)
+        if len(idos):
+            esp = np.array([v["espera_min"] for v in V.values()])
+            res = [v["resultado"] for v in V.values()]
+            ok = np.array([x == "compro" for x in res]) & (esp <= P["paciencia"][idos])
+            mem[idos] += .3 * (esp - mem[idos])
+            hab[idos] = np.where(ok, hab[idos] + .13 * (1 - hab[idos]) * calidad_hoy, hab[idos] * .72)
+            bebio = idos[[x == "compro" for x in res]]
+            cal[bebio] += .25 * (calidad_hoy - cal[bebio])
+            compra_hoy[bebio] = True
+            # boca a boca: quien fue hoy mueve un poco la expectativa de sus vínculos
+            for i, e in zip(idos, esp):
+                a = P["vinculos"][i]
+                mem[a] += cfg["boca_a_boca"] * (e - mem[a])
+        compras28.append(compra_hoy)
+        # --- cierre: merma, conteo y pedidos ---
+        merma = dict.fromkeys(stock, 0.0)
+        rm = azar(s, d, 4)
+        for k in stock:
+            if k in PAN:
+                merma[k] = stock[k]
+                vendido_pan[k].append(max(5, ventas_pan[k]))
+            elif k in ("leche_ml", "avena_ml", "cafe_g"):
+                merma[k] = stock[k] * float(rm.beta(1.2, 60))
+            stock[k] -= merma[k]
+            if k in INSUMOS:
+                punto, meta, plazo = INSUMOS[k]
+                falla = [c for c in vigentes(cfg, f, "proveedor") if c["insumo"] == k]
+                if stock[k] + sum(x[2] for x in en_camino if x[1] == k) < punto:
+                    pide = meta - stock[k]
+                    if falla:
+                        pide, plazo = pide * falla[0]["surtido"], plazo + falla[0].get("retraso", 0)
+                    en_camino.append((d + plazo, k, round(pide)))
+            if real:
+                R["inventario"].append((fs, k, apertura[k], entra[k], consumo[k], merma[k], stock[k]))
+        if real:
+            for v in V.values():
+                v.pop("pend", None)
+                v["tipo_persona"] = TIPOS[t[v["persona"]]]
+                R["visitas"].append(v)
+            R["turnos"] += [(fs, x["persona"], x["puesto"], x["ini"], x["salio"]) for x in turnos]
+            R["dias"].append({"fecha": fs, "festivo": festivo, "lluvia_mm": lluvia, "temp_max": temp, "precio": precio,
+                              "recurrentes": int((np.sum(compras28, 0) >= 4).sum()),
+                              "espera_recordada_min": float(mem[hab > .1].mean()), "habito_medio": float(hab.mean())})
+    return R

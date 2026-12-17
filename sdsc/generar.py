@@ -1,0 +1,39 @@
+"""python -m sdsc.generar casos/caso-01.json  →  datos/caso-01/*.csv y verdad/caso-01/*"""
+import csv
+import gzip
+import io
+import json
+import sys
+from pathlib import Path
+
+from .registros import TABLAS, generar
+
+
+def _csv(filas, columnas):
+    s = io.StringIO()
+    w = csv.DictWriter(s, columnas, lineterminator="\n", extrasaction="ignore")
+    w.writeheader()
+    w.writerows(filas)
+    return s.getvalue().encode()
+
+
+def escribir(cfg, raiz="."):
+    T, R = generar(cfg)
+    datos, verdad = Path(raiz, "datos", cfg["id"]), Path(raiz, "verdad", cfg["id"])
+    datos.mkdir(parents=True, exist_ok=True)
+    verdad.mkdir(parents=True, exist_ok=True)
+    for k, cols in TABLAS.items():
+        (datos / f"{k}.csv").write_bytes(_csv(T[k], cols))
+    v = [{**x, **{c: None if x[c] is None else round(x[c], 2) for c in ("llega", "atiende", "paga", "entrega", "espera_min")}} for x in R["visitas"]]
+    (verdad / "visitas.csv.gz").write_bytes(gzip.compress(_csv(v, list(v[0])), mtime=0))
+    dias = [{**x, "habito_medio": round(x["habito_medio"], 5), "espera_recordada_min": round(x["espera_recordada_min"], 3)} for x in R["dias"]]
+    (verdad / "estados_diarios.csv").write_bytes(_csv(dias, ["fecha", "recurrentes", "espera_recordada_min", "habito_medio"]))
+    cols = ["fecha", "insumo", "inicial", "entra", "consumo", "merma", "final"]
+    (verdad / "inventario_real.csv").write_bytes(_csv([dict(zip(cols, [a, b] + [round(x, 3) for x in c])) for a, b, *c in R["inventario"]], cols))
+    return {k: len(x) for k, x in T.items()}
+
+
+if __name__ == "__main__":
+    for ruta in sys.argv[1:] or ["casos/caso-01.json"]:
+        cfg = json.loads(Path(ruta).read_text(encoding="utf-8"))
+        print(cfg["id"], escribir(cfg))
