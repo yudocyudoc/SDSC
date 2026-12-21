@@ -30,9 +30,10 @@ def comparar(cfg, semillas, desde, proporcion):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--control", type=Path, default=Path("casos/caso-02.json"))
     p.add_argument("--semillas", type=int, nargs="+", default=[20270104,20270105,20270106])
     p.add_argument("--desde", default="2027-04-05")
     p.add_argument("--proporcion", type=float, default=.2)
     args = p.parse_args()
-    cfg = json.loads(Path("casos/caso-02.json").read_text(encoding="utf8"))
+    cfg = json.loads(args.control.read_text(encoding="utf8"))
     print(json.dumps(comparar(cfg,args.semillas,args.desde,args.proporcion),indent=2))

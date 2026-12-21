@@ -11,6 +11,7 @@ from zlib import crc32
 import numpy as np
 
 from .local import Local
+from . import mexico
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
 TIPOS = ["oficina", "residente", "estudiante", "freelance"]
@@ -149,6 +150,12 @@ def simular(cfg):
     en_camino, compras28 = [], deque(maxlen=28)
     vendido_pan = {k: deque([v * 0.8] * 4, maxlen=4) for k, v in PAN.items()}
     R = {k: [] for k in ("visitas", "lineas", "bebidas", "inventario", "turnos", "dias", "fila")}
+    if cfg.get("perfil") not in (None, "cdmx-v1"):
+        raise ValueError("perfil desconocido")
+    mx = cfg.get("perfil") == "cdmx-v1"
+    carta = {a: v[0] for a, v in MENU.items()}
+    if mx:
+        carta.update(mexico.CARTA)
     ampliado = "local" in cfg
     if ampliado:
         R.update(salon=[], gestion=[], envios=[])
@@ -158,7 +165,7 @@ def simular(cfg):
         f = ini + timedelta(days=d)
         fs, real, dow = f.isoformat(), d >= 0, f.weekday()
         abre, cierra = horario(f)
-        lluvia, temp = clima(s, d, f)
+        lluvia, temp = mexico.clima(azar(s, d, 1), f) if mx else clima(s, d, f)
         festivo = fs in FESTIVOS
         # --- mañana: llegan compras y pan ---
         apertura = dict(stock)
@@ -171,11 +178,11 @@ def simular(cfg):
         for k, v in entra.items():
             stock[k] += v
         # --- quién decide venir ---
-        precio = {a: v[0] for a, v in MENU.items()}
+        precio = carta.copy()
         for c in vigentes(cfg, f, "precio"):
             for a in c.get("articulos", list(MENU)):
                 precio[a] = int(round(precio[a] * c["factor"]))
-        rel = np.mean([precio[a] / MENU[a][0] for a in BEBIDAS])
+        rel = np.mean([precio[a] / carta[a] for a in BEBIDAS])
         u = P["ganas"] + 3.4 * hab - 1.1 * mem / P["paciencia"] + 2.0 * (cal - 1)
         u = u - 1.7 * P["sens_precio"] * (rel - 1) - 0.035 * min(lluvia, 20)
         t = P["tipo"]
@@ -200,6 +207,8 @@ def simular(cfg):
             for cambio in vigentes(cfg, f, "local"):
                 params.update({k:v for k,v in cambio.items() if k not in ("tipo","desde","hasta")})
             local = Local(params, azar(s,d,30), n, t, cierra)
+            if mx:
+                local.estancia = mexico.permanencias(azar(s, d, 31), n)
             inicio_lineas = len(R["lineas"])
         quien = np.flatnonzero(viene)
         calidad_hoy = min([c["nivel"] for c in vigentes(cfg, f, "calidad")], default=1.0)

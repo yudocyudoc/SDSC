@@ -1,0 +1,137 @@
+[
+  {
+    "semilla": 20270104,
+    "control": {
+      "ventas": 1126663,
+      "ventas_app": 0,
+      "gastos_app": 0.0,
+      "nomina": 166286.27,
+      "variable": 383065.42,
+      "fijo": 145600,
+      "margen": 431711.31,
+      "refuerzo": 0,
+      "sin_mesa": 1957,
+      "no_se_formo": 14,
+      "abandono": 0,
+      "envios": 0
+    },
+    "delivery": {
+      "ventas": 1247759,
+      "ventas_app": 277948,
+      "gastos_app": 98492.4,
+      "nomina": 166286.27,
+      "variable": 424238.06,
+      "fijo": 145600,
+      "margen": 413142.27,
+      "refuerzo": 0,
+      "sin_mesa": 1287,
+      "no_se_formo": 27,
+      "abandono": 0,
+      "envios": 2518
+    },
+    "diferencia": {
+      "ventas": 121096,
+      "ventas_app": 277948,
+      "gastos_app": 98492.4,
+      "nomina": 0.0,
+      "variable": 41172.64,
+      "fijo": 0,
+      "margen": -18569.04,
+      "refuerzo": 0,
+      "sin_mesa": -670,
+      "no_se_formo": 13,
+      "abandono": 0,
+      "envios": 2518
+    }
+  },
+  {
+    "semilla": 20270105,
+    "control": {
+      "ventas": 1106721,
+      "ventas_app": 0,
+      "gastos_app": 0.0,
+      "nomina": 167417.39,
+      "variable": 376285.14,
+      "fijo": 145600,
+      "margen": 417418.47,
+      "refuerzo": 0,
+      "sin_mesa": 1798,
+      "no_se_formo": 9,
+      "abandono": 0,
+      "envios": 0
+    },
+    "delivery": {
+      "ventas": 1210121,
+      "ventas_app": 265463,
+      "gastos_app": 94152.9,
+      "nomina": 167417.39,
+      "variable": 411441.14,
+      "fijo": 145600,
+      "margen": 391509.57,
+      "refuerzo": 0,
+      "sin_mesa": 1197,
+      "no_se_formo": 16,
+      "abandono": 0,
+      "envios": 2419
+    },
+    "diferencia": {
+      "ventas": 103400,
+      "ventas_app": 265463,
+      "gastos_app": 94152.9,
+      "nomina": 0.0,
+      "variable": 35156.0,
+      "fijo": 0,
+      "margen": -25908.9,
+      "refuerzo": 0,
+      "sin_mesa": -601,
+      "no_se_formo": 7,
+      "abandono": 0,
+      "envios": 2419
+    }
+  },
+  {
+    "semilla": 20270106,
+    "control": {
+      "ventas": 1085820,
+      "ventas_app": 0,
+      "gastos_app": 0.0,
+      "nomina": 167083.92,
+      "variable": 369178.8,
+      "fijo": 145600,
+      "margen": 403957.28,
+      "refuerzo": 0,
+      "sin_mesa": 1809,
+      "no_se_formo": 6,
+      "abandono": 0,
+      "envios": 0
+    },
+    "delivery": {
+      "ventas": 1217197,
+      "ventas_app": 283148,
+      "gastos_app": 99962.4,
+      "nomina": 167083.92,
+      "variable": 413846.98,
+      "fijo": 145600,
+      "margen": 390703.7,
+      "refuerzo": 0,
+      "sin_mesa": 1166,
+      "no_se_formo": 12,
+      "abandono": 0,
+      "envios": 2503
+    },
+    "diferencia": {
+      "ventas": 131377,
+      "ventas_app": 283148,
+      "gastos_app": 99962.4,
+      "nomina": 0.0,
+      "variable": 44668.18,
+      "fijo": 0,
+      "margen": -13253.58,
+      "refuerzo": 0,
+      "sin_mesa": -643,
+      "no_se_formo": 6,
+      "abandono": 0,
+      "envios": 2503
+    }
+  }
+]

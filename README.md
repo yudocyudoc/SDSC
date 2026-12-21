@@ -92,3 +92,16 @@ El caso 02 añade congestión, grupos, mesas, refuerzos y costos. El 03 activa d
 [Diseño, parámetros, pruebas y límites](docs/laboratorio.md) · [Resultados pareados del evaluador](docs/pares.json)
 
 Para una prueba ciega entregar únicamente los CSV autorizados. El repositorio, la API sin restricciones, los informes del evaluador, los escenarios y verdad/ revelan información del diseño.
+
+## México · perfil CDMX v1
+
+Dos configuraciones opcionales conservan intactos los casos anteriores. Los insumos locales, transferencias y supuestos están separados en [Calibración parcial](docs/mexico.md).
+
+```powershell
+python -m sdsc.generar casos/cdmx-01.json casos/cdmx-02.json
+python -m sdsc.diagnostico_mx
+python -m sdsc.comparar --control casos/cdmx-01.json
+python -m sdsc.carga_mx
+```
+
+Los tres análisis finales son para el evaluador. No compartir los resultados con el investigador ciego.

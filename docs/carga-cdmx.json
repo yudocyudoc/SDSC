@@ -1,0 +1,46 @@
+[
+  {
+    "demanda": 1,
+    "demora_caja": 1,
+    "grupos": 24773,
+    "formados": 20843,
+    "abandonos": 0,
+    "abandono_pct": 0.0,
+    "sin_mesa": 3899,
+    "no_se_formo": 31,
+    "refuerzos": 1
+  },
+  {
+    "demanda": 1,
+    "demora_caja": 1.65,
+    "grupos": 22603,
+    "formados": 19432,
+    "abandonos": 18,
+    "abandono_pct": 0.093,
+    "sin_mesa": 3155,
+    "no_se_formo": 16,
+    "refuerzos": 7
+  },
+  {
+    "demanda": 2.4,
+    "demora_caja": 1,
+    "grupos": 49812,
+    "formados": 37241,
+    "abandonos": 2,
+    "abandono_pct": 0.005,
+    "sin_mesa": 12166,
+    "no_se_formo": 405,
+    "refuerzos": 18
+  },
+  {
+    "demanda": 2.4,
+    "demora_caja": 1.65,
+    "grupos": 45072,
+    "formados": 34179,
+    "abandonos": 166,
+    "abandono_pct": 0.486,
+    "sin_mesa": 10585,
+    "no_se_formo": 308,
+    "refuerzos": 66
+  }
+]

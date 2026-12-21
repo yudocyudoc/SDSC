@@ -13,6 +13,9 @@ def validar(p):
     }.items():
         if type(p.get(k)) not in (float, int) or not isfinite(p[k]) or not lo <= p[k] <= hi:
             raise ValueError(f"{k} fuera de rango")
+    marketing = p.get("marketing", 0)
+    if type(marketing) not in (float, int) or not 0 <= marketing <= 1 - p["comision"]:
+        raise ValueError("marketing y comisión fuera de rango")
     m = p.get("mesas")
     if not isinstance(m, list) or len(m) > 200 or any(type(x) != int or not 1 <= x <= 12 for x in m):
         raise ValueError("mesas debe indicar las plazas de cada mesa")
@@ -35,6 +38,7 @@ class Local:
         self.duracion = rng.normal(0, .5, n)
         self.tipos = tipos
         self.envios = []
+        self.estancia = None
 
     def entrar(self, i, t, v):
         canal, sitio, alternativa, trabajo, _ = self.azar[i]
@@ -67,7 +71,9 @@ class Local:
             return
         j = v["mesa"] - 1
         minutos = 0.
-        if v["ticket"]:
+        if v["ticket"] and self.estancia is not None:
+            minutos = self.estancia[i]
+        elif v["ticket"]:
             media = self.p["permanencia_grupo" if v["grupo"] > 1 else "permanencia_solo"]
             minutos = media * exp(self.duracion[i] - .125) * (2 if v["motivo"] == "trabajo" else 1)
         salida = max(t, min(self.cierre, v["llega"] + minutos*60))
@@ -85,7 +91,7 @@ class Local:
         ingresos = sum(x[4] for x in lineas)
         online = {x[1] for x in self.envios}
         ventas_app = sum(x[4] for x in lineas if x[1] in online)
-        costo_app = ventas_app*self.p["comision"] + len(online)*self.p["empaque"]
+        costo_app = ventas_app*(self.p["comision"] + self.p.get("marketing", 0)) + len(online)*self.p["empaque"]
         salarios = sum(x["salio"]-x["ini"] for x in turnos)*self.p["salario_hora"]/3600
         variable = ingresos*self.p["costo_variable"]
         fijo = self.p["fijos_dia"]
