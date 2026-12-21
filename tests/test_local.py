@@ -102,3 +102,19 @@ class PruebasLocal(unittest.TestCase):
             self.assertEqual(r["estado"],"suspendida")
             self.assertTrue(r["seguimiento"])
             self.assertEqual(investigar(tmp,"parada",8)["compatibles"],["ambas"])
+
+    def test_contraste_separado(self):
+        from sdsc.inferencia import evaluar
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(evaluar(tmp)["estado"], "suspendida")
+            for k in ("pos","canales","salon"):
+                with (Path(tmp)/(k+".csv")).open("w", newline="") as f:
+                    w = csv.DictWriter(f,fieldnames=list(self.t[k][0]))
+                    w.writeheader()
+                    w.writerows(self.t[k])
+            r = evaluar(tmp, "2027-01-07")
+            self.assertEqual(sum(r["observaciones"]),len(self.t["salon"]))
+            self.assertEqual(len(r["candidatos"]),8)
+            self.assertEqual(evaluar(tmp,"2027-01-07",.0001)["compatibles"],[])
+            with self.assertRaises(ValueError):
+                evaluar(tmp, "2028-01-01")
