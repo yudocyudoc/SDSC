@@ -10,6 +10,8 @@ from zlib import crc32
 
 import numpy as np
 
+from .local import Local
+
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
 TIPOS = ["oficina", "residente", "estudiante", "freelance"]
 
@@ -147,6 +149,10 @@ def simular(cfg):
     en_camino, compras28 = [], deque(maxlen=28)
     vendido_pan = {k: deque([v * 0.8] * 4, maxlen=4) for k, v in PAN.items()}
     R = {k: [] for k in ("visitas", "lineas", "bebidas", "inventario", "turnos", "dias", "fila")}
+    ampliado = "local" in cfg
+    if ampliado:
+        R.update(salon=[], gestion=[], envios=[])
+    refuerzo = False
     num = 0
     for d in range(-CALENTAMIENTO, (fin - ini).days + 1):
         f = ini + timedelta(days=d)
@@ -181,15 +187,26 @@ def simular(cfg):
         r = azar(s, d, 2)
         uno, hora, gusto, come, pide2, ruido, paga, svc = (r.random(n), r.normal(0, .42, n), r.random(n),
             r.random((n, 2)), r.random(n), r.lognormal(0, .25, n), r.random(n), r.lognormal(0, .28, (n, 4)))
+        if "local" in cfg:
+            u += np.log(cfg["local"]["demanda"])
         viene = uno < 1 / (1 + np.exp(-u))
         for c in vigentes(cfg, f, "oficinas"):
             viene &= ~((t == 0) & (P["hibrido"] < c["fraccion"]))
         llega = (P["hora"] + hora) * 3600
         viene &= (llega >= abre) & (llega < cierra - 300)
+        local = None
+        if ampliado:
+            params = dict(cfg["local"])
+            for cambio in vigentes(cfg, f, "local"):
+                params.update({k:v for k,v in cambio.items() if k not in ("tipo","desde","hasta")})
+            local = Local(params, azar(s,d,30), n, t, cierra)
+            inicio_lineas = len(R["lineas"])
         quien = np.flatnonzero(viene)
         calidad_hoy = min([c["nivel"] for c in vigentes(cfg, f, "calidad")], default=1.0)
         # --- operación por eventos ---
         turnos = turnos_del_dia(cfg, f, d)
+        if local and refuerzo:
+            turnos.append(dict(persona="apoyo", puesto="caja", ini=abre, fin=abre+3*3600, ritmo=1.0))
         V, Q, fila, cola = {}, [], deque(), deque()
         libres = {"caja": [], "barra": []}
         est_libres = min([c["numero"] for c in vigentes(cfg, f, "estaciones")][-1:], default=cfg["estaciones"])
@@ -224,6 +241,8 @@ def simular(cfg):
                 c = COMIDAS[0 if come[i, 1] < .45 else 1 if come[i, 1] < .8 else 2]
                 if hay(c):
                     out.append(c)
+            if local and b:
+                out.extend([b] * (V[i]["grupo"]-1))
             hechos = []
             for a in out:
                 if not hay(a):
@@ -245,7 +264,7 @@ def simular(cfg):
                     continue
                 x = libres["caja"].pop(0)
                 V[i]["atiende"] = tt
-                ev(tt + 52 * x["ritmo"] * svc[i, 0], "cobrado", (i, x))
+                ev(tt + 52 * (params["demora_caja"] if local else 1) * x["ritmo"] * svc[i, 0], "cobrado", (i, x))
             while cola and libres["barra"]:
                 lote = [cola[0]]  # dos bebidas iguales seguidas se preparan juntas
                 if len(cola) > 1 and cola[1]["articulo"] == cola[0]["articulo"]:
@@ -270,16 +289,28 @@ def simular(cfg):
             tt, _, que, z = heapq.heappop(Q)
             if que == "llega":
                 v = V[z] = {"dia": fs, "persona": z, "llega": tt, "resultado": "", "ticket": "", "atiende": None, "paga": None, "entrega": None, "espera_min": None}
+                if local:
+                    local.entrar(z, tt, v)
+                    if v["resultado"]:
+                        continue
+                    if v["canal"] == "delivery":
+                        v["atiende"] = tt
+                        ev(tt, "cobrado", (z, {"persona":"APP", "activo":False}))
+                        continue
                 formados = sum(not V[i]["resultado"] for i in fila)
                 estima = (formados * 55 / max(1, len([x for x in turnos if x["activo"] and x["puesto"] == "caja"])) + len(cola) * 45) / 60
                 if estima > P["paciencia"][z] * ruido[z] * .8:
                     v.update(resultado="no_se_formo", espera_min=estima)
+                    if local:
+                        local.terminar(z, tt, v)
                 else:
                     fila.append(z)
                     ev(tt + P["paciencia"][z] * 60 * ruido[z], "harto", z)
             elif que == "harto":
                 if not V[z]["resultado"] and V[z]["atiende"] is None:
                     V[z].update(resultado="abandono", espera_min=(tt - V[z]["llega"]) / 60)
+                    if local:
+                        local.terminar(z, tt, V[z])
             elif que == "cobrado":
                 i, x = z
                 arts = cobrar(tt, i)
@@ -289,7 +320,7 @@ def simular(cfg):
                     V[i].update(resultado="compro", ticket=tk, paga=tt, pend=0)
                     for a in arts:
                         if real:
-                            R["lineas"].append((fs, tk, tt, a, precio[a], "tarjeta" if paga[i] < .68 else "efectivo", i if P["socio"][i] else None, x["persona"]))
+                            R["lineas"].append((fs, tk, tt, a, precio[a], "app" if x["persona"] == "APP" else "tarjeta" if paga[i] < .68 else "efectivo", i if P["socio"][i] else None, x["persona"]))
                         if a in BEBIDAS:
                             V[i]["pend"] += 1
                             cola.append({"dia": fs, "ticket": tk, "articulo": a, "persona": i, "emite": tt})
@@ -297,6 +328,8 @@ def simular(cfg):
                         V[i].update(entrega=tt, espera_min=(tt - V[i]["llega"]) / 60)
                 else:
                     V[i].update(resultado="sin_producto", espera_min=(tt - V[i]["llega"]) / 60)
+                if local and V[i]["espera_min"] is not None:
+                    local.terminar(i, tt, V[i])
                 if x["activo"]:
                     libres["caja"].append(x)
             elif que == "estacion":
@@ -311,6 +344,8 @@ def simular(cfg):
                     v["pend"] -= 1
                     if not v["pend"]:
                         v.update(entrega=tt, espera_min=(tt - v["llega"]) / 60)
+                        if local:
+                            local.terminar(b["persona"], tt, v)
                 if x["activo"]:
                     libres["barra"].append(x)
             elif que == "entra":
@@ -325,9 +360,21 @@ def simular(cfg):
                     z["activo"], z["salio"] = False, tt
                     if z in libres[z["puesto"]]:
                         libres[z["puesto"]].remove(z)
-            elif que == "foto" and real:
-                R["fila"].append((fs, z, sum(not V[i]["resultado"] for i in fila), len(cola)))
+            elif que == "foto" and (real or local):
+                esperando = sum(not V[i]["resultado"] for i in fila)
+                if real:
+                    R["fila"].append((fs, z, esperando, len(cola)))
+                if local:
+                    local.foto(fs, tt, esperando, len(cola))
             avanzar(tt)
+        if local:
+            if real:
+                R["salon"].extend(local.fotos)
+                R["envios"].extend(local.envios)
+                R["gestion"].append(local.cierre_dia(fs, turnos, R["lineas"][inicio_lineas:], V.values(), refuerzo))
+            # Solo información pasada. El apoyo llega en la apertura siguiente.
+            pico = max(x["fila"] for x in local.fotos[:36])
+            refuerzo = params["adaptar"] and pico >= params["umbral_fila"]
         # --- memoria y hábito ---
         hab *= .988
         compra_hoy = np.zeros(n, bool)
@@ -335,7 +382,11 @@ def simular(cfg):
         if len(idos):
             esp = np.array([v["espera_min"] for v in V.values()])
             res = [v["resultado"] for v in V.values()]
-            ok = np.array([x == "compro" for x in res]) & (esp <= P["paciencia"][idos])
+            tolerancia = P["paciencia"][idos]
+            if local:
+                tolerancia = tolerancia + np.array([params["viaje"] if v["canal"] == "delivery" else 0 for v in V.values()])
+            total = esp + np.array([v["viaje_min"] for v in V.values()]) if local else esp
+            ok = np.array([x == "compro" for x in res]) & (total <= tolerancia)
             mem[idos] += .3 * (esp - mem[idos])
             hab[idos] = np.where(ok, hab[idos] + .13 * (1 - hab[idos]) * calidad_hoy, hab[idos] * .72)
             bebio = idos[[x == "compro" for x in res]]

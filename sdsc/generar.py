@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from .registros import TABLAS, generar
+from .registros import TABLAS, EXTRAS, generar
 
 
 def _csv(filas, columnas):
@@ -22,10 +22,13 @@ def escribir(cfg, raiz="."):
     datos, verdad = Path(raiz, "datos", cfg["id"]), Path(raiz, "verdad", cfg["id"])
     datos.mkdir(parents=True, exist_ok=True)
     verdad.mkdir(parents=True, exist_ok=True)
-    for k, cols in TABLAS.items():
+    for k in T:
+        cols = (TABLAS | EXTRAS)[k]
         (datos / f"{k}.csv").write_bytes(_csv(T[k], cols))
+    if R.get("gestion"):
+        (verdad / "gestion.csv").write_bytes(_csv(R["gestion"], list(R["gestion"][0])))
     v = [{**x, **{c: None if x[c] is None else round(x[c], 2) for c in ("llega", "atiende", "paga", "entrega", "espera_min")}} for x in R["visitas"]]
-    (verdad / "visitas.csv.gz").write_bytes(gzip.compress(_csv(v, list(v[0])), mtime=0))
+    (verdad / "visitas.csv.gz").write_bytes(gzip.compress(_csv(v, list(v[0]) if v else ["dia","persona","resultado"]), mtime=0))
     dias = [{**x, "habito_medio": round(x["habito_medio"], 5), "espera_recordada_min": round(x["espera_recordada_min"], 3)} for x in R["dias"]]
     (verdad / "estados_diarios.csv").write_bytes(_csv(dias, ["fecha", "recurrentes", "espera_recordada_min", "habito_medio"]))
     cols = ["fecha", "insumo", "inicial", "entra", "consumo", "merma", "final"]
