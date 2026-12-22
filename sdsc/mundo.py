@@ -150,7 +150,7 @@ def simular(cfg, *, entorno=None):
     s, n, P = cfg["semilla"], cfg["personas"], poblacion(cfg)
     hab, mem, cal = P["habito"], P["memoria"], P["calidad"]
 
-    from . import barrio
+    from . import barrio, pagos
     perfil = cfg.get("barrio")
     menu, pan, insumos = MENU, PAN, INSUMOS
     bebidas, comidas = BEBIDAS, COMIDAS
@@ -176,12 +176,29 @@ def simular(cfg, *, entorno=None):
         R.update(salon=[], gestion=[], envios=[])
     if perfil:
         R["calle"] = []
+    financiero = cfg.get("pagos")
+    if "pagos" in cfg:
+        if not perfil or not financiero:
+            raise ValueError("Pagos requiere perfil barrio")
+        pagos.validar(financiero)
+        afinidad = azar(s, -999, 65).random(n)
+        R["movimientos"] = []
     refuerzo = False
     num = 0
     for d in range(-CALENTAMIENTO, (fin - ini).days + 1):
         f = ini + timedelta(days=d)
         fs, real, dow = f.isoformat(), d >= 0, f.weekday()
         s = semilla_dia(cfg, f)
+        if financiero:
+            condiciones = financiero.copy()
+            for regla in vigentes(cfg, f, "pagos"):
+                cambios = {k:v for k,v in regla.items() if k not in ("desde","hasta","tipo")}
+                if cambios.keys() - (set(pagos.TASAS) | {"sin_red"}):
+                    raise ValueError("Cambio de pagos desconocido")
+                condiciones.update(cambios)
+            pagos.validar(condiciones)
+            rng_pago, rng_cierre = azar(s,d,66), azar(s,d,67)
+            movimientos = []
         mecanismos = activos if real else inicial
         abre, cierra = horario(f)
         lluvia, temp = mexico.clima(azar(s, d, 1), f) if mx else clima(s, d, f)
@@ -365,21 +382,34 @@ def simular(cfg, *, entorno=None):
                         local.terminar(z, tt, V[z])
             elif que == "cobrado":
                 i, x = z
+                if financiero:
+                    reserva = stock.copy(), consumo.copy(), ventas_pan.copy()
                 arts = cobrar(tt, i)
+                medio = "app" if x["persona"]=="APP" else "tarjeta" if paga[i]<.68 else "efectivo"
+                if financiero and arts:
+                    intentos, medio = pagos.intentar(condiciones, rng_pago, V[i], tt,
+                        sum(precio[a] for a in arts)*100, afinidad[i])
+                    movimientos.extend(intentos)
+                    if medio is None:
+                        stock, consumo, ventas_pan = reserva
+                        arts = []
                 if arts:
                     num += 1
                     tk = f"T{num:06d}"
+                    if financiero:
+                        for intento in intentos:
+                            intento["ticket_id"] = tk
                     V[i].update(resultado="compro", ticket=tk, paga=tt, pend=0)
                     for a in arts:
                         if real:
-                            R["lineas"].append((fs, tk, tt, a, precio[a], "app" if x["persona"] == "APP" else "tarjeta" if paga[i] < .68 else "efectivo", i if P["socio"][i] else None, x["persona"]))
+                            R["lineas"].append((fs, tk, tt, a, precio[a], medio, i if P["socio"][i] else None, x["persona"]))
                         if a in bebidas or (perfil and perfil["segundos_comida"]):
                             V[i]["pend"] += 1
                             cola.append({"dia": fs, "ticket": tk, "articulo": a, "persona": i, "emite": tt})
                     if not V[i]["pend"]:
                         V[i].update(entrega=tt, espera_min=(tt - V[i]["llega"]) / 60)
                 else:
-                    V[i].update(resultado="sin_producto", espera_min=(tt - V[i]["llega"]) / 60)
+                    V[i].update(resultado="cancelado" if medio is None else "sin_producto", espera_min=(tt - V[i]["llega"]) / 60)
                 if local and V[i]["espera_min"] is not None:
                     local.terminar(i, tt, V[i])
                 if x["activo"]:
@@ -474,6 +504,12 @@ def simular(cfg, *, entorno=None):
             if perfil:
                 barrio.costear(R["gestion"][-1], perfil, R["inventario"][-len(stock):],
                                R["lineas"][inicio_lineas:])
+            if financiero:
+                g = R["gestion"][-1]
+                g["abono_app_centavos"] = round(100*(g["ventas_app"]-g["gastos_app"]+
+                                                     len(local.envios)*params["empaque"]))
+                pagos.cerrar(condiciones, rng_cierre, g, movimientos, V.values())
+                R["movimientos"].extend(movimientos)
             for v in V.values():
                 v.pop("pend", None)
                 v["tipo_persona"] = TIPOS[t[v["persona"]]]

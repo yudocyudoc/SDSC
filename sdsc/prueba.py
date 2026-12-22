@@ -6,7 +6,7 @@ import hmac
 import secrets
 import sqlite3
 
-from . import barrio
+from . import barrio, pagos
 from .mundo import horario
 
 from .registros import generar
@@ -22,12 +22,17 @@ COLUMNAS = {
     "salon": "fecha hora mesas plazas ocupadas sentados limpieza",
     "comandas": "fecha hora_emision hora_cierre articulo",
 }
-COSTOS = dict(banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
+COSTOS = dict(cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
 
 
 class Sesion:
     def __init__(self, cfg, archivo, motor=generar, presupuesto=6, cupo=2):
         self.motor = motor
+        self.columnas = COLUMNAS.copy()
+        self.unidades = barrio.UNIDADES.copy()
+        if "pagos" in cfg:
+            self.columnas.update(pagos.COLUMNAS)
+            self.unidades.update(pagos.UNIDADES)
         # HTTPServer procesa una petición a la vez, incluso si corre en otro hilo.
         self.db = sqlite3.connect(archivo, check_same_thread=False)
         self.db.execute("create table if not exists estado(id integer primary key, datos text)")
@@ -57,7 +62,7 @@ class Sesion:
                     agenda=e["cfg"].get("barrio", {}).get("agenda", []),
                     prospectivas=sorted(CAMPO.intersection(self.datos)),
                     autorizadas=e["tablas"], tarifas={k:v for k,v in COSTOS.items() if k in self.datos},
-                    unidades={k:v for k,v in barrio.UNIDADES.items() if k in self.datos})
+                    unidades={k:v for k,v in self.unidades.items() if k in self.datos})
 
     def programar(self, tabla, plan):
         e = self.estado
@@ -109,15 +114,15 @@ class Sesion:
         return self.resumen()
 
     def leer(self, tabla):
-        if tabla not in self.estado["tablas"] or tabla not in COLUMNAS:
+        if tabla not in self.estado["tablas"] or tabla not in self.columnas:
             raise ValueError
         return self._proyectar(tabla, self.datos)
 
     def _proyectar(self, tabla, datos):
         filas = []
         for x in datos[tabla]:
-            fila = {k:x[k] for k in COLUMNAS[tabla].split()}
-            if "ticket_id" in x:
+            fila = {k:x[k] for k in self.columnas[tabla].split()}
+            if x.get("ticket_id"):
                 ticket = x["ticket_id"]
                 if ticket not in self.folios:
                     self.folios[ticket] = hmac.digest(bytes.fromhex(self.estado["sal"]), ticket.encode(), "sha256").hex()[:24]
@@ -146,7 +151,7 @@ class Sesion:
         if acciones[accion]:
             cfg["cambios"].append(dict(acciones[accion], desde=fechas[0], hasta=fechas[-1]))
         datos = self.motor(cfg)[0]
-        for k in COLUMNAS.keys() & self.datos.keys():
+        for k in self.columnas.keys() & self.datos.keys():
             if datos[k][:len(self.datos[k])] != self.datos[k]:
                 raise RuntimeError("historial modificado")
         for tabla in e["tablas"]:

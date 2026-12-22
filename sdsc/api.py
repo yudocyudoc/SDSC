@@ -19,9 +19,12 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 from .mundo import CambioInvalido
 from .registros import TABLAS as BASE, EXTRAS, generar
 
+from . import pagos
+
+EXTRAS = EXTRAS | {k:v.split() for k,v in pagos.COLUMNAS.items()}
 TABLAS = BASE | EXTRAS
 
-NUM = {"grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
+NUM = {"parte","propina","importe","comision","fondo","contado","esperado","diferencia","grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
 # lo que una persona dueña podría probar en su negocio
 CAMBIOS = {
     "local": {"mesas","delivery","adaptar","umbral_fila","limpieza","demora_caja"},
@@ -46,7 +49,7 @@ class Almacen:
         db = sqlite3.connect(":memory:", check_same_thread=False)
         for t, cols in TABLAS.items():
             db.execute(f"create table {t} ({', '.join(c + (' numeric' if c in NUM else ' text') for c in cols)})")
-            db.executemany(f"insert into {t} values ({','.join('?' * len(cols))})", ([f[c] for c in cols] for f in tablas.get(t, [])))
+            db.executemany(f"insert into {t} values ({','.join('?' * len(cols))})", ([f.get(c) for c in cols] for f in tablas.get(t, [])))
             db.execute(f"create index i_{t} on {t}(fecha)")
         return db
 

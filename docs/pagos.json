@@ -1,0 +1,272 @@
+{
+  "base": {
+    "periodo": {
+      "observaciones": {
+        "tickets_pos": 2811,
+        "intentos_fallidos": 42,
+        "folios_tarjeta_sin_pos": 5,
+        "cortes_con_diferencia": 6,
+        "bancos_mxn": 171247.25
+      },
+      "evaluador": {
+        "compras": 2821,
+        "divididas": 265,
+        "canceladas": 31,
+        "cobros_por_medio": {
+          "efectivo": 1485,
+          "credito": 554,
+          "debito": 1145
+        },
+        "ventas": 298570,
+        "devoluciones": 883.0,
+        "ventas_netas": 297687.0,
+        "terminal": 3023.68,
+        "propinas": 4840.84,
+        "ajuste_caja": -20,
+        "margen": 81498.52
+      }
+    },
+    "total": {
+      "observaciones": {
+        "tickets_pos": 18146,
+        "intentos_fallidos": 274,
+        "folios_tarjeta_sin_pos": 23,
+        "cortes_con_diferencia": 19,
+        "bancos_mxn": 1110192.0
+      },
+      "evaluador": {
+        "compras": 18182,
+        "divididas": 1806,
+        "canceladas": 180,
+        "cobros_por_medio": {
+          "debito": 7489,
+          "credito": 3493,
+          "efectivo": 9720
+        },
+        "ventas": 1957446,
+        "devoluciones": 7852.0,
+        "ventas_netas": 1949594.0,
+        "terminal": 19824.14,
+        "propinas": 33047.19,
+        "ajuste_caja": -20,
+        "margen": 538734.93
+      }
+    }
+  },
+  "pos_incompleto": {
+    "periodo": {
+      "observaciones": {
+        "tickets_pos": 2380,
+        "intentos_fallidos": 42,
+        "folios_tarjeta_sin_pos": 252,
+        "cortes_con_diferencia": 28,
+        "bancos_mxn": 171247.25
+      },
+      "evaluador": {
+        "compras": 2821,
+        "divididas": 265,
+        "canceladas": 31,
+        "cobros_por_medio": {
+          "efectivo": 1485,
+          "credito": 554,
+          "debito": 1145
+        },
+        "ventas": 298570,
+        "devoluciones": 883.0,
+        "ventas_netas": 297687.0,
+        "terminal": 3023.68,
+        "propinas": 4840.84,
+        "ajuste_caja": -20,
+        "margen": 81498.52
+      }
+    },
+    "total": {
+      "observaciones": {
+        "tickets_pos": 17715,
+        "intentos_fallidos": 274,
+        "folios_tarjeta_sin_pos": 270,
+        "cortes_con_diferencia": 41,
+        "bancos_mxn": 1110192.0
+      },
+      "evaluador": {
+        "compras": 18182,
+        "divididas": 1806,
+        "canceladas": 180,
+        "cobros_por_medio": {
+          "debito": 7489,
+          "credito": 3493,
+          "efectivo": 9720
+        },
+        "ventas": 1957446,
+        "devoluciones": 7852.0,
+        "ventas_netas": 1949594.0,
+        "terminal": 19824.14,
+        "propinas": 33047.19,
+        "ajuste_caja": -20,
+        "margen": 538734.93
+      }
+    }
+  },
+  "sin_red": {
+    "periodo": {
+      "observaciones": {
+        "tickets_pos": 2321,
+        "intentos_fallidos": 1603,
+        "folios_tarjeta_sin_pos": 0,
+        "cortes_con_diferencia": 8,
+        "bancos_mxn": 16820.65
+      },
+      "evaluador": {
+        "compras": 2328,
+        "divididas": 173,
+        "canceladas": 453,
+        "cobros_por_medio": {
+          "efectivo": 2566
+        },
+        "ventas": 243148,
+        "devoluciones": 695.0,
+        "ventas_netas": 242453.0,
+        "terminal": 0.0,
+        "propinas": 4053.14,
+        "ajuste_caja": 0,
+        "margen": 44283.68
+      }
+    },
+    "total": {
+      "observaciones": {
+        "tickets_pos": 17431,
+        "intentos_fallidos": 1829,
+        "folios_tarjeta_sin_pos": 17,
+        "cortes_con_diferencia": 25,
+        "bancos_mxn": 926976.68
+      },
+      "evaluador": {
+        "compras": 17464,
+        "divididas": 1668,
+        "canceladas": 609,
+        "cobros_por_medio": {
+          "debito": 6246,
+          "credito": 2908,
+          "efectivo": 10667
+        },
+        "ventas": 1876581,
+        "devoluciones": 7354.0,
+        "ventas_netas": 1869227.0,
+        "terminal": 16545.32,
+        "propinas": 32236.09,
+        "ajuste_caja": -60,
+        "margen": 483855.92
+      }
+    }
+  },
+  "descuadres": {
+    "periodo": {
+      "observaciones": {
+        "tickets_pos": 2811,
+        "intentos_fallidos": 42,
+        "folios_tarjeta_sin_pos": 5,
+        "cortes_con_diferencia": 16,
+        "bancos_mxn": 171247.25
+      },
+      "evaluador": {
+        "compras": 2821,
+        "divididas": 265,
+        "canceladas": 31,
+        "cobros_por_medio": {
+          "efectivo": 1485,
+          "credito": 554,
+          "debito": 1145
+        },
+        "ventas": 298570,
+        "devoluciones": 883.0,
+        "ventas_netas": 297687.0,
+        "terminal": 3023.68,
+        "propinas": 4840.84,
+        "ajuste_caja": -80,
+        "margen": 81438.52
+      }
+    },
+    "total": {
+      "observaciones": {
+        "tickets_pos": 18146,
+        "intentos_fallidos": 274,
+        "folios_tarjeta_sin_pos": 23,
+        "cortes_con_diferencia": 29,
+        "bancos_mxn": 1110192.0
+      },
+      "evaluador": {
+        "compras": 18182,
+        "divididas": 1806,
+        "canceladas": 180,
+        "cobros_por_medio": {
+          "debito": 7489,
+          "credito": 3493,
+          "efectivo": 9720
+        },
+        "ventas": 1957446,
+        "devoluciones": 7852.0,
+        "ventas_netas": 1949594.0,
+        "terminal": 19824.14,
+        "propinas": 33047.19,
+        "ajuste_caja": -80,
+        "margen": 538674.93
+      }
+    }
+  },
+  "delivery": {
+    "periodo": {
+      "observaciones": {
+        "tickets_pos": 2958,
+        "intentos_fallidos": 28,
+        "folios_tarjeta_sin_pos": 3,
+        "cortes_con_diferencia": 8,
+        "bancos_mxn": 175293.69
+      },
+      "evaluador": {
+        "compras": 2969,
+        "divididas": 229,
+        "canceladas": 25,
+        "cobros_por_medio": {
+          "efectivo": 1306,
+          "app": 651,
+          "credito": 416,
+          "debito": 898
+        },
+        "ventas": 315451,
+        "devoluciones": 735.0,
+        "ventas_netas": 314716.0,
+        "terminal": 2343.53,
+        "propinas": 4124.13,
+        "ajuste_caja": -40,
+        "margen": 69041.42
+      }
+    },
+    "total": {
+      "observaciones": {
+        "tickets_pos": 18254,
+        "intentos_fallidos": 264,
+        "folios_tarjeta_sin_pos": 18,
+        "cortes_con_diferencia": 25,
+        "bancos_mxn": 1116042.27
+      },
+      "evaluador": {
+        "compras": 18291,
+        "divididas": 1761,
+        "canceladas": 183,
+        "cobros_por_medio": {
+          "debito": 7245,
+          "credito": 3352,
+          "efectivo": 9489,
+          "app": 651
+        },
+        "ventas": 1966467,
+        "devoluciones": 7572.0,
+        "ventas_netas": 1958895.0,
+        "terminal": 19039.17,
+        "propinas": 32052.84,
+        "ajuste_caja": -40,
+        "margen": 520307.24
+      }
+    }
+  }
+}
