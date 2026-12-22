@@ -141,6 +141,9 @@ def registrar(cfg, R):
             T["envios"].append(dict(fecha=f, ticket_id=tk, solicitud=hhmm(a,True),
                                     listo=hhmm(b,True), recibido=hhmm(c,True)))
         T["costos"] = [{k:x[k] for k in EXTRAS["costos"]} for x in R["gestion"]]
+    if "barrio" in cfg:
+        from .barrio import observar
+        observar(cfg["barrio"], R, T, r, hhmm)
     return T
 
 

@@ -6,17 +6,19 @@ import hmac
 import secrets
 import sqlite3
 
+from . import barrio
 from .registros import generar
 
 # Proyecciones explícitas. Nunca exponer folios correlativos del motor.
 COLUMNAS = {
+    **barrio.COLUMNAS,
     "pos": "fecha hora articulo cantidad precio_unitario pago",
     "contexto": "fecha dia_semana festivo lluvia_mm temp_max",
     "sensor": "fecha hora entradas personas_en_fila",
     "salon": "fecha hora mesas plazas ocupadas sentados limpieza",
     "comandas": "fecha hora_emision hora_cierre articulo",
 }
-COSTOS = dict(pos=0, contexto=1, sensor=2, salon=4, comandas=2)
+COSTOS = dict(banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
 
 
 class Sesion:
@@ -42,7 +44,8 @@ class Sesion:
     def resumen(self):
         e = self.estado
         return dict(hasta=e["cfg"]["fin"], saldo=e["saldo"], cupo=e["cupo"],
-                    autorizadas=e["tablas"], tarifas=COSTOS)
+                    autorizadas=e["tablas"], tarifas={k:v for k,v in COSTOS.items() if k in self.datos},
+                    unidades={k:v for k,v in barrio.UNIDADES.items() if k in self.datos})
 
     def medir(self, tabla):
         e = self.estado

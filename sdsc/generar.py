@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import barrio
 from .registros import TABLAS, EXTRAS, generar
 
 
@@ -23,8 +24,11 @@ def escribir(cfg, raiz="."):
     datos.mkdir(parents=True, exist_ok=True)
     verdad.mkdir(parents=True, exist_ok=True)
     for k in T:
-        cols = (TABLAS | EXTRAS)[k]
+        cols = barrio.COLUMNAS[k].split() if k in barrio.COLUMNAS else (TABLAS | EXTRAS)[k]
         (datos / f"{k}.csv").write_bytes(_csv(T[k], cols))
+    if "calle" in R:
+        (verdad/"calle.csv").write_bytes(_csv(R["calle"], ["fecha","segundo","personas"]))
+        (datos/"unidades.json").write_text(json.dumps(barrio.UNIDADES,ensure_ascii=False,indent=2),encoding="utf-8")
     if R.get("gestion"):
         (verdad / "gestion.csv").write_bytes(_csv(R["gestion"], list(R["gestion"][0])))
     v = [{**x, **{c: None if x[c] is None else round(x[c], 2) for c in ("llega", "atiende", "paga", "entrega", "espera_min")}} for x in R["visitas"]]
