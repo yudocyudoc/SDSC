@@ -1,0 +1,85 @@
+<!doctype html><html lang="es-MX"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Entre mesas · SDSC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ee;color:#203c37;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1350px;margin:auto;padding:20px 3vw}header,.row,.controls,.legend,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}h1{font: bold 32px Georgia;margin:0;letter-spacing:-1px}h2{font-size:16px;margin:0}small,.sub{font-size:12px;color:#57716b}button,select{font:inherit;cursor:pointer;background:white;border:1px solid #ced7cf;border-radius:9px;padding:9px 13px;color:inherit}button:hover,select:hover{border-color:#19836b}button.on,#play{background:#154a40;color:white;border-color:#154a40}nav{gap:5px;margin:18px 0}nav button{font-size:13px}section,.controls{border:1px solid #dce1d8;background:#fffefa;border-radius:16px;padding:16px}article{display:grid;grid-template-columns:2fr 1fr;gap:14px}.controls{margin:14px 0;padding:12px 16px}#clock{font: bold 24px monospace}input{accent-color:#13765e;cursor:pointer;width:100%}.track{flex:1;min-width:140px}.track div{display:flex;justify-content:space-between;font-size:10px;color:#5e756d}.legend{font-size:12px;gap:11px;margin-top:10px}.legend i{display:inline-block;border-radius:50%;width:10px;height:10px;margin-right:4px}svg{display:block;width:100%;font-family:system-ui}#map{margin-top:12px;border-radius:12px;background:#ece9dc}#map text{pointer-events:none}#map g[data-i]{cursor:pointer}#map g[data-i]:hover circle{stroke:#162e2b}#info{background:#f2f5ef;margin-top:12px;border-radius:10px;padding:12px;line-height:1.5;min-height:65px;font-size:13px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.stats div{border-left:3px solid #d7e5dc;padding-left:10px}.stats b{display:block;font-size:22px;margin-top:2px}#pin{padding:12px;background:#fbefdb;border-radius:10px;font-size:13px;line-height:1.5}#pin b{display:block;font-size:15px}hr{border:0;border-top:1px solid #e2e7df;margin:15px 0}.eyebrow{font-size:10px;letter-spacing:1.6px;font-weight:750;color:#527468}#feed{font-size:12px;line-height:1.85}#feed time{color:#607e73;font-family:monospace;margin-right:8px}.plots{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.plots svg{cursor:crosshair}summary{cursor:pointer}details{padding:16px;font-size:13px;line-height:1.6}#play{min-width:103px}#flow{font-weight:600;color:#226d60}button:focus-visible{outline:3px solid #ebae5f}
+@media(max-width:880px){article,.plots{grid-template-columns:1fr}main{padding:12px}.controls{gap:8px}.track{order:5;flex-basis:100%}section{padding:11px}h1{font-size:26px}nav button{padding:8px}#clock{font-size:20px}}
+</style>
+<main><header><div class="row"><svg style="width:44px" viewBox="0 0 44 44"><rect width="44" height="44" rx="13" fill="#154a40"/><path d="M11 18h19v6q0 9-9 9t-10-9zM30 20q10 0 0 8M18 14q-3-3 0-6M24 14q-3-3 0-6" fill="none" stroke="#ffdf9c" stroke-width="2.4"/></svg><div><h1>Entre mesas</h1><small>SDSC · Laboratorio de cafetería</small></div></div><div><div class="eyebrow">JORNADA SIMULADA</div>Lunes 4 de enero de 2027</div></header>
+<nav id="modes"></nav>
+<div class="controls"><button id="play">▶ Iniciar</button><button id="reset" title="Volver a las 07:00">↺</button><span id="clock"></span><div class="track"><input aria-label="Hora de la jornada" type="range" min="25200" max="72000" id="seek"><div><span>07:00</span><span>13:30</span><span>20:00</span></div></div><select id="speed" aria-label="Velocidad"><option value="1">1×</option><option value="10">10×</option><option value="30" selected>30×</option><option value="120">120×</option><option value="600">600×</option></select><button id="peak">Ir al pico ↗</button></div>
+<article><section><div class="row"><h2>Planta de la cafetería</h2><span id="flow"></span></div>
+<svg id="map" viewBox="0 0 740 420" aria-label="Plano animado de la cafetería">
+<defs><pattern id="tiles" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#e8e3d6"/></pattern>
+<g id="plant"><circle r="15" fill="#b99b7b"/><path fill="#548269" d="M0 0Q-30 2-19-15Q-5-16 0 0Q-7-26 9-21Q19-16 0 0Q23-17 22 0Q15 12 0 0Q12 23-4 19Q-18 16 0 0"/></g></defs>
+<rect x="17" y="16" width="706" height="356" rx="11" fill="#faf7ec" stroke="#41584d" stroke-width="6"/><rect x="21" y="20" width="698" height="348" fill="url(#tiles)"/>
+<path d="M318 20V260M23 148H316" stroke="#c8cebf" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="38" y="35" width="257" height="48" rx="9" fill="#31574e"/><rect x="45" y="42" width="50" height="33" rx="5" fill="#f3cca1"/><rect x="52" y="47" width="36" height="18" rx="3" fill="#386157"/><g fill="#abd6bd"><rect x="230" y="43" width="55" height="31" rx="4"/><circle cx="212" cy="59" r="11"/></g>
+<rect x="39" y="166" width="116" height="43" rx="8" fill="#cb9769"/><rect x="51" y="172" width="30" height="20" rx="3" fill="#394e47"/>
+<g font-size="12" letter-spacing="1.6" font-weight="700" text-anchor="middle"><text x="158" y="64" fill="white">BARRA</text><text x="117" y="192" fill="#372d23">CAJA</text><text x="207" y="236" fill="#62746d">RECOGER</text><text x="508" y="51" fill="#62746d">SALÓN</text><text x="97" y="295" fill="#62746d">FILA</text><text x="88" y="401" fill="#31574e">↑ ENTRADA</text><text x="619" y="401" fill="#31574e">SALIDA ↓</text></g>
+<path d="M88 375V224M150 187H218V110M250 190H329M500 339H620V375" stroke="#a1b2a6" stroke-width="2.5" fill="none" stroke-dasharray="4 7"/><path stroke="#f7f5ed" stroke-width="9" d="M44 372h91M576 372h88"/><path stroke="#81bfb2" stroke-width="6" d="M339 372h194M723 84v102M723 214v115"/>
+<use href="#plant" x="349" y="45"/><use href="#plant" x="689" y="45"/><use href="#plant" x="281" y="332"/>
+<g id="tables"></g><g id="dots"></g><g id="talk" pointer-events="none"></g></svg>
+<div id="key" class="legend"></div><div id="info"></div></section>
+<section><div class="row"><h2>La jornada</h2><span id="status" class="eyebrow"></span></div><div class="stats" id="stats"></div><div id="pin"></div><hr><h2>Flujo actual</h2><div id="stages"></div><hr><h2>Últimas acciones</h2><div id="feed"></div></section></article>
+<div class="plots"><section><div class="row"><h2>Pedidos en proceso</h2><small>● Fila y caja　<span style="color:#c35f31">● Barra</span></small></div><svg id="work" viewBox="0 0 510 125"></svg></section><section><div class="row"><h2>Consumo acumulado</h2><small>Café en gramos</small></div><svg id="coffee" viewBox="0 0 510 125"></svg></section></div>
+<details><summary>Cómo leer la simulación</summary>Un punto representa un grupo. El número indica cuántas personas lo integran. El contorno de cada mesa indica reserva, incluso si el cliente sigue en caja. Los trayectos y los globos son ilustrativos. Los tiempos y las compras proceden de SDSC. El café se descuenta al cobrar. Las ventas son brutas, antes de devoluciones y sin propinas. Los pedidos de app se contabilizan al cobrar y salen del mapa al estar listos. La presión compara los minutos acumulados en fila y antes de comenzar en barra durante los últimos 15 minutos. No identifica por sí sola la causa. Las curvas muestrean cada 30 segundos. El pico maximiza los grupos en fila o en proceso. Elige una jornada o pulsa sobre una gráfica para desplazarte en el tiempo.<p id="desc"></p></details>
+</main><script>
+const data=/*DATOS*/;
+const $=id=>document.getElementById(id), colors=['#cf6733','#3472ae','#8c58b0','#138e79','#ac4050','#667076'],labels=['En fila','En caja','En barra','En mesa','Se retira','Entrega'],cash=n=>'$'+n.toLocaleString('es-MX'),clock=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].map(x=>String(x).padStart(2,'0')).join(':'),money=n=>cash(n),why={abandono:'Abandona la fila',sin_mesa:'Sin mesa',cancelado:'Cancela el pedido',sin_producto:'Sin producto',no_se_formo:'No se forma'},mesa=[[404,107],[525,107],[646,107],[405,211],[523,211],[420,308],[630,274]],start=25200,end=72000;
+let L,t,run=false,last,peak,sel=-1,events,series,mode;
+$('key').innerHTML=labels.map((x,i)=>'<span><i style="background:'+colors[i]+'"></i>'+x+'</span>').join('');
+function state(x,s){let [a,b,c,d,e,f]=x;if(s<a)return -1;if(s>=e)return f>s&&c?3:s<e+22?(c?5:4):-1;if(!b||s<b)return 0;if(!c||s<c)return 1;return 2}
+function load(k){
+ mode=k;L=data[k];sel=-1;events=[];series=[];let max=-1;
+ L.forEach(([a,b,c,d,e,f,m,n,r,h,v],i)=>{let add=(s,z)=>events.push([s,'G'+(i+1)+' · '+z]);add(a,h=='delivery'?'Entra pedido de app':'Llega · '+n+' pers.');if(c)add(c,'Paga '+cash(v));add(e,c?(h=='delivery'?'Pedido listo':'Recibe pedido'):why[r]);if(f&&c)add(f,'Libera mesa '+m)});
+ events.sort((a,b)=>a[0]-b[0]);
+ for(let s=start;s<=end;s+=30){let a=0,b=0,g=0;L.forEach(x=>{let u=state(x,s);if(u==0||u==1)a++;if(u==2)b++;if(x[2]&&x[2]<=s)g+=x[11]});series.push([s,a,b,g]);if(a+b>max){max=a+b;peak=s}}
+ $('modes').innerHTML=Object.keys(data).map(x=>'<button class="'+(k==x?'on':'')+'">'+x+'</button>').join('');
+ $('desc').textContent='Habitual usa barrio-pagos. Alta demanda cambia la captación de 3 a 7.5. Caja lenta cambia la duración base de 1.25 a 3.3 veces. Barra lenta multiplica el tiempo de trabajo por 3.6. Delivery desvía el 30 % esperado de las intenciones. Los escenarios comparten semilla.';
+ t=t??peak;paint()
+}
+function paint(){
+ let N=[0,0,0,0,0,0],active=[],ventas=0,gr=0,compras=0,sin=0,ocup=new Set(),q=0,w=0,wait=0,done=0,personas=0;
+ const mins=(a,b)=>Math.max(0,Math.min(t,b)-Math.max(t-900,a))/60;
+ L.forEach((x,i)=>{let [a,b,c,d,e,f,m,n,r,h,v,g]=x;if(a>t)return;
+ if(h!='delivery')personas+=n;
+ if(c&&c<=t){ventas+=v;gr+=g;compras++;w+=mins(c,d??e);if(e<=t&&h!='delivery'){wait+=e-a;done++}}
+ if(!c&&e<=t)sin++;q+=mins(a,b??e);if(m&&t<(f??e))ocup.add(m);
+ let u=state(x,t);if(u>=0)active.push([u,N[u]++,i,x])});
+ $('clock').textContent=clock(t);$('seek').value=t;$('play').textContent=run?'Ⅱ Pausar':'▶ Iniciar';$('status').textContent=t>=end?'CIERRE':run?'EN CURSO':'PAUSA';
+ $('flow').textContent=ocup.size+' / 7 mesas reservadas';
+ $('tables').innerHTML=mesa.map(([x,y],i)=>{let full=ocup.has(i+1),r=i<5?24:32;return '<g transform="translate('+x+' '+y+')">'+[0,180,...(i>4?[90,270]:[])].map(a=>'<rect transform="rotate('+a+')" x="-12" y="'+(r-3)+'" width="24" height="13" rx="5" fill="#a78b70"/>').join('')+'<circle r="'+r+'" stroke="'+(full?'#178975':'#d7bb93')+'" stroke-width="3" fill="'+(full?'#d2eae1':'#ebd4af')+'"/><text y="4" text-anchor="middle" fill="#634b37" font-size="11">M'+(i+1)+'</text></g>'}).join('');
+ let bubbles=[],html='',pick;
+ for(let [u,j,i,x] of active){
+ let [a,b,c,d,e,f,m,n,r,h]=x, pos=[[64+33*(j%4),230+34*Math.floor(j/4)],[100+33*j,156],[59+32*(j%7),108+30*Math.floor(j/7)],mesa[m-1],[170+37*j,348],[594+37*j,352]][u], [X,Y]=pos;
+ let action=[r=='abandono'?'En fila':'En fila','Pagando',t<d?'Espera barra':h=='delivery'?'App · preparando':'Preparando','En mesa',why[r],h=='delivery'?'Listo para envío':'Pedido listo'][u];
+ let since=[a,b,c,e,e,e][u], z=Math.min(1,(t-since)/10);
+ if(u===0||u===1&&b===a){Y+=(358-Y)*(1-z)}if(u===2){X+=(h=='delivery'?285-X:100-X)*(1-z);Y+=46*(1-z)}
+ if(u===3){X+=(231-X)*(1-z);Y+=(162-Y)*(1-z)}
+ if(sel===i)pick=action;
+ html+='<g data-i="'+i+'" transform="translate('+X+' '+Y+')"><title>G'+(i+1)+' · '+action+'</title><circle r="'+(sel===i?18:15)+'" fill="'+colors[u]+'" stroke="white" stroke-width="3"/><text y="4" fill="white" font-weight="700" font-size="12" text-anchor="middle">'+n+'</text></g>';
+ if(sel===i||u===4||u===5||u<3&&j===0)bubbles.push([sel===i?2:u>=4?1:0,X,Y,action])
+ }
+ $('dots').innerHTML=html;let used=[];$('talk').innerHTML=bubbles.sort((a,b)=>b[0]-a[0]).map(([,x,y,s])=>{let w=s.length*6+20;x=Math.min(727-w/2,Math.max(w/2+8,x));if(used.some(([a,b])=>Math.abs(a-x)<120&&Math.abs(b-y)<31))return '';used.push([x,y]);return '<g transform="translate('+x+' '+(y-32)+')"><rect x="'+(-w/2)+'" y="-12" width="'+w+'" height="23" rx="8" fill="#183d37"/><path d="M-5 10L0 16L5 10" fill="#183d37"/><text fill="white" text-anchor="middle" y="4" font-size="11">'+s+'</text></g>'}).join('');
+ let a=L[sel];$('info').innerHTML=a&&a[0]<=t?'<b>Grupo '+(sel+1)+' · '+(pick||'Visita terminada')+'</b>　'+a[7]+' pers. · '+a[9]+' · '+clock(a[0])+'<br>'+(a[2]&&a[2]<=t?a[12].join(', ').replaceAll('_',' ')+' · '+cash(a[10])+' · '+a[13].join(' + '):'Sin cobro'):'<b>Selecciona un punto para seguir al grupo.</b><br>El número indica cuántas personas lo integran.';
+ $('stats').innerHTML=[['Ventas brutas',cash(ventas)],['Café utilizado',Math.round(gr)+' g'],['Personas que entran',personas],['Compras',compras],['Sin compra',sin],['Llegada a entrega',done?(wait/60/done).toFixed(1)+' min':'—']].map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('');
+ $('pin').innerHTML='<b>'+(Math.max(q,w)<1?'Sin acumulación relevante':q>w?'Mayor espera en caja':'Mayor espera en barra')+'</b>Últimos 15 min · espera acumulada<br>Fila '+q.toFixed(1)+' min · Barra '+w.toFixed(1)+' min';
+ $('stages').innerHTML=N.slice(0,4).map((n,j)=>'<div style="display:grid;grid-template-columns:72px 1fr 20px;gap:8px;align-items:center;font-size:12px;margin:7px 0">'+labels[j]+'<div style="background:#eeeee7;border-radius:6px"><div style="background:'+colors[j]+';height:7px;border-radius:6px;width:'+Math.min(100,n/Math.max(7,...N)*100)+'%"></div></div>'+n+'</div>').join('');
+ $('feed').innerHTML=events.filter(x=>x[0]<=t).slice(-3).reverse().map(([s,z])=>'<div><time>'+clock(s)+'</time>'+z+'</div>').join('')||'Aún sin movimientos';
+ plot('work',[1,2]);plot('coffee',[3])
+}
+function plot(id,keys){
+ let max=Math.max(1,...series.flatMap(x=>keys.map(k=>x[k]))),X=s=>40+458*(s-start)/(end-start),Y=n=>99-82*n/max;
+ let html=[0,.5,1].map(p=>'<path d="M40 '+Y(p*max)+'h458" stroke="#e1e6de"/><text x="32" y="'+(Y(p*max)+4)+'" text-anchor="end">'+Math.round(p*max)+'</text>').join('');
+ for(let h of [7,10,13,16,20])html+='<text x="'+X(3600*h)+'" y="119" text-anchor="middle">'+h+' h</text>';
+ for(let k of keys){let pts=series.filter(x=>x[0]<=t).map(x=>X(x[0]).toFixed(1)+','+Y(x[k]).toFixed(1)).join(' ');html+='<polyline points="'+pts+'" fill="none" stroke="'+(k==2?'#c35f31':'#16826c')+'" stroke-width="2"/>'}
+ $(id).innerHTML='<g font-size="11" fill="#556e69">'+html+'<path d="M'+X(t)+' 9V100" stroke="#283f39" stroke-dasharray="3 3"/></g>'
+}
+$('modes').onclick=e=>{if(e.target.tagName==='BUTTON')load(e.target.textContent)};
+$('play').onclick=()=>{if(t>=end)t=start;run=!run;last=performance.now();paint()};
+function jump(s){t=Math.min(end,Math.max(start,s));run=false;paint()}
+$('peak').onclick=()=>jump(peak);$('reset').onclick=()=>{sel=-1;jump(start)};$('seek').oninput=e=>jump(+e.target.value);
+$('map').onclick=e=>{sel=+(e.target.closest('[data-i]')?.dataset.i??-1);paint()};
+for(let id of ['work','coffee'])$(id).onclick=e=>jump(start+(e.offsetX/$(id).clientWidth*510-40)/458*(end-start));
+load('Alta demanda');
+setInterval(()=>{if(!run)return;let now=performance.now();t=Math.min(end,t+Math.min(250,now-last)*$('speed').value/1000);last=now;if(t>=end)run=false;paint()},70)
+</script></html>

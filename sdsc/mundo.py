@@ -350,6 +350,8 @@ def simular(cfg, *, entorno=None):
                 dur = sum((menu[b["articulo"]][1] or perfil["segundos_comida"]) * svc[b["persona"], 1 + j % 2] * (1 if j == 0 else .55) for j, b in enumerate(lote)) * x["ritmo"]
                 for b in lote:
                     b.update(inicio=tt, barista=x["persona"])
+                    if real and cfg.get("traza_visor"):
+                        V[b["persona"]].setdefault("inicio_barra", tt)
                 if pide:
                     ev(tt + min(ESTACION_S, dur), "estacion", pide)
                 ev(tt + dur, "lista", (lote, x))
@@ -399,6 +401,8 @@ def simular(cfg, *, entorno=None):
                     if financiero:
                         for intento in intentos:
                             intento["ticket_id"] = tk
+                    if real and cfg.get("traza_visor") and financiero:
+                        V[i]["cafe_g"] = consumo["cafe_g"] - reserva[1]["cafe_g"]
                     V[i].update(resultado="compro", ticket=tk, paga=tt, pend=0)
                     for a in arts:
                         if real:

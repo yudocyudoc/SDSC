@@ -117,3 +117,5 @@ Los resultados de salón y delivery se regeneraron tras corregir la memoria de l
 [Investigación, datos de referencia y límites](docs/barrio.md) del perfil opcional de siete mesas. Separa tránsito, grupos, compras y registros. Compara mediciones por horario y calcula costos físicos. Los ejemplos son de desarrollo público.
 
 [Pagos y conciliación](docs/pagos.md) incluye el perfil opcional barrio-pagos y cinco escenarios reproducibles.
+
+[Entre mesas](visor/README.md) permite reproducir cinco jornadas desde el navegador con el HTML autónomo del visor.
