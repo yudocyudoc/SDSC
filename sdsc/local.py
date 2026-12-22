@@ -85,7 +85,7 @@ class Local:
         self.fotos.append(dict(fecha=fecha, segundo=t, mesas=len(self.mesas),
             plazas=sum(self.mesas), ocupadas=len(ocupadas),
             sentados=sum(self.ocupantes[i] for i in ocupadas),
-            limpieza=sum(a <= t < b for a,b in zip(self.fin,self.libre)), fila=fila, barra=barra))
+            limpieza=int(sum(a <= t < b for a,b in zip(self.fin,self.libre))), fila=fila, barra=barra))
 
     def cierre_dia(self, fecha, turnos, lineas, visitas, refuerzo):
         ingresos = sum(x[4] for x in lineas)

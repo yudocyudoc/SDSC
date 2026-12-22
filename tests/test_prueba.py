@@ -72,7 +72,7 @@ class Prueba(unittest.TestCase):
 
     @patch("sdsc.mundo.CALENTAMIENTO", 1)
     def test_http(self):
-        s = Sesion(C,":memory:")
+        s = Sesion(dict(C,perfil="cdmx-v1"),":memory:")
         token = "x"*40
         with servidor(s,token,0) as http:
             threading.Thread(target=http.serve_forever,daemon=True).start()
@@ -87,6 +87,25 @@ class Prueba(unittest.TestCase):
                         urlopen(Request(url+ruta,headers=h))
                 with urlopen(Request(url+"/estado",headers=h)) as r:
                     self.assertEqual(json.load(r)["autorizadas"],["pos"])
+                for _ in range(2):
+                    with urlopen(Request(url+"/medir/salon",headers=h,method="POST")) as r:
+                        self.assertEqual(json.load(r)["saldo"],2)
+                    with urlopen(Request(url+"/datos/salon",headers=h)) as r:
+                        fotos = json.load(r)
+                    self.assertTrue(fotos)
+                    self.assertTrue(all(type(x["limpieza"]) is int for x in fotos))
+                    self.assertEqual(fotos,s.leer("salon"))
             finally:
                 http.shutdown()
                 s.db.close()
+
+    def test_medicion_invalida_no_cobra(self):
+        datos = {"salon":[dict(fecha="2027-01-04", hora="07:00", mesas=7,
+                             plazas=18, ocupadas=1, sentados=1, limpieza=np.int64(2))]}
+        s = Sesion(C,":memory:",motor=lambda _: (datos,None))
+        with self.assertRaises(TypeError):
+            s.medir("salon")
+        self.assertEqual(s.resumen()["saldo"],6)
+        self.assertEqual(s.resumen()["autorizadas"],["pos"])
+        self.assertEqual(s.estado["eventos"],[])
+        s.db.close()

@@ -22,7 +22,8 @@ COSTOS = dict(pos=0, contexto=1, sensor=2, salon=4, comandas=2)
 class Sesion:
     def __init__(self, cfg, archivo, motor=generar, presupuesto=6, cupo=2):
         self.motor = motor
-        self.db = sqlite3.connect(archivo)
+        # HTTPServer procesa una petición a la vez, incluso si corre en otro hilo.
+        self.db = sqlite3.connect(archivo, check_same_thread=False)
         self.db.execute("create table if not exists estado(id integer primary key, datos text)")
         inicial = dict(cfg=cfg, cupo=cupo, saldo=presupuesto, tablas=["pos"], eventos=[], sal=secrets.token_hex(32))
         self.db.execute("insert or ignore into estado values(1,?)", (json.dumps(inicial),))
@@ -51,6 +52,8 @@ class Sesion:
             saldo = e["saldo"] - COSTOS[tabla]
             if saldo < 0:
                 raise ValueError
+            # Confirmar que se puede entregar antes de persistir el cobro.
+            json.dumps(self._proyectar(tabla, self.datos), allow_nan=False)
             self.guardar(dict(e, saldo=saldo, tablas=e["tablas"]+[tabla],
                               eventos=e["eventos"]+[dict(tabla=tabla, hasta=e["cfg"]["fin"])]))
         return self.resumen()
@@ -58,8 +61,11 @@ class Sesion:
     def leer(self, tabla):
         if tabla not in self.estado["tablas"] or tabla not in COLUMNAS:
             raise ValueError
+        return self._proyectar(tabla, self.datos)
+
+    def _proyectar(self, tabla, datos):
         filas = []
-        for x in self.datos[tabla]:
+        for x in datos[tabla]:
             fila = {k:x[k] for k in COLUMNAS[tabla].split()}
             if "ticket_id" in x:
                 ticket = x["ticket_id"]
@@ -93,6 +99,8 @@ class Sesion:
         for k in COLUMNAS.keys() & self.datos.keys():
             if datos[k][:len(self.datos[k])] != self.datos[k]:
                 raise RuntimeError("historial modificado")
+        for tabla in e["tablas"]:
+            json.dumps(self._proyectar(tabla, datos), allow_nan=False)
         self.guardar(dict(e, cfg=cfg, cupo=e["cupo"]-1,
                           eventos=e["eventos"]+[dict(peticion, desde=fechas[0], hasta=fechas[-1])]))
         self.datos = datos
