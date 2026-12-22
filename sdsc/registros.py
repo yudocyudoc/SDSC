@@ -1,6 +1,7 @@
 """Convierte lo que pasó en lo que una cafetería digitalizada habría registrado, con sus errores normales."""
 from datetime import date
 
+from .mecanismos import semilla_dia
 from .mundo import INSUMOS, azar, simular, vigentes
 
 TABLAS = {
@@ -12,6 +13,13 @@ TABLAS = {
     "precios": ["fecha", "articulo", "precio"],
     "resenas": ["fecha", "estrellas"],
     "contexto": ["fecha", "dia_semana", "festivo", "lluvia_mm", "temp_max"],
+}
+EXTRAS = {
+    "salon": ["fecha", "hora", "mesas", "plazas", "ocupadas", "sentados", "limpieza"],
+    "canales": ["fecha", "ticket_id", "canal", "grupo"],
+    "envios": ["fecha", "ticket_id", "solicitud", "listo", "recibido"],
+    "costos": ["fecha", "gastos_app", "nomina", "variable", "fijo", "refuerzo"],
+    "conteo": ["fecha", "hora", "no_se_formo", "abandono", "sin_mesa"],
 }
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 CONFUSION = {"latte": "capuchino", "capuchino": "latte", "americano": "espresso", "latte_avena": "latte", "concha": "croissant"}
@@ -29,7 +37,7 @@ def registrar(cfg, R):
 
     def r(f, uso):  # azar de los registros, separado del azar del mundo
         if (f, uso) not in G:
-            G[f, uso] = azar(cfg["semilla"], (date.fromisoformat(f) - d0).days, 100 + uso)
+            G[f, uso] = azar(semilla_dia(cfg, date.fromisoformat(f)), (date.fromisoformat(f) - d0).days, 100 + uso)
         return G[f, uso]
 
     precios = {d["fecha"]: d["precio"] for d in R["dias"]}
@@ -75,10 +83,12 @@ def registrar(cfg, R):
 
     entran = {}
     for v in R["visitas"]:
+        if v.get("canal") == "delivery":
+            continue
         k = (v["dia"], int(v["llega"]) // 300 * 300)
         g = r(v["dia"], 3)
         x = g.random()
-        entran[k] = entran.get(k, 0) + (0 if x < .04 else 2 if x > .985 else 1)
+        entran[k] = entran.get(k, 0) + v.get("grupo", 1) * (0 if x < .04 else 2 if x > .985 else 1)
     for f, m, n, _ in R["fila"]:
         g = r(f, 4)
         T["sensor"].append(dict(fecha=f, hora=hhmm(m), entradas=entran.get((f, m), 0),
@@ -113,6 +123,24 @@ def registrar(cfg, R):
         if x < (.012 if v["resultado"] == "compro" else .05):
             base = 5.1 - .22 * v["espera_min"] - (1.5 if v["resultado"] != "compro" else 0)
             T["resenas"].append(dict(fecha=v["dia"], estrellas=int(min(5, max(1, round(base + y))))))
+    if "salon" in R:
+        T.update({k: [] for k in EXTRAS})
+        cuentas = {}
+        for v in R["visitas"]:
+            if v["ticket"] and not perdidos[v["ticket"]]:
+                T["canales"].append(dict(fecha=v["dia"], ticket_id=v["ticket"], canal=v["canal"], grupo=v["grupo"]))
+            if v["resultado"] in ("sin_mesa", "no_se_formo", "abandono"):
+                clave = (v["dia"], int(v["llega"])//900*900)
+                cuentas.setdefault(clave, dict(no_se_formo=0, abandono=0, sin_mesa=0))[v["resultado"]] += 1
+        for x in R["salon"]:
+            f, t = x["fecha"], x["segundo"]
+            T["salon"].append(dict(hora=hhmm(t), **{k:x[k] for k in EXTRAS["salon"] if k != "hora"}))
+            if t % 900 == 0:
+                T["conteo"].append(dict(fecha=f, hora=hhmm(t), **cuentas.get((f,t),dict(no_se_formo=0, abandono=0, sin_mesa=0))))
+        for f, tk, a, b, c in R["envios"]:
+            T["envios"].append(dict(fecha=f, ticket_id=tk, solicitud=hhmm(a,True),
+                                    listo=hhmm(b,True), recibido=hhmm(c,True)))
+        T["costos"] = [{k:x[k] for k in EXTRAS["costos"]} for x in R["gestion"]]
     return T
 
 

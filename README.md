@@ -72,3 +72,42 @@ Además de los tres tipos anteriores, un caso acepta cambios que el negocio no c
 | `docs/specs/` | [SPEC-001](docs/specs/SPEC-001-mundo-barrio-cafeteria.md) |
 
 Los parámetros son supuestos y todavía no se han ajustado con datos reales.
+
+## Laboratorio de cafetería con salón y delivery
+
+Ejecutar desde la raíz. Los casos 02 y 03 se generan localmente. No hacen falta servicios ni llamadas a modelos.
+
+```powershell
+python -m sdsc.generar casos/caso-02.json casos/caso-03.json
+python -m sdsc.inferencia datos/caso-01
+python -m sdsc.inferencia datos/caso-02
+python -m sdsc.inferencia datos/caso-03
+python -m sdsc.laboratorio datos/caso-02 --presupuesto 40
+python -m sdsc.comparar
+python -m unittest discover -s tests
+```
+
+El caso 02 añade congestión, grupos, mesas, refuerzos y costos. El 03 activa delivery a partir del 5 de abril con la misma semilla. En la API se puede pasar un cambio como `{"tipo":"local","desde":"2027-04-05","delivery":0.2}` sobre el caso 02. También admite mesas (lista de capacidades), limpieza, demora_caja, adaptar y umbral_fila. Los cambios de asignación decididos hoy se materializan mañana. Generar antes de arrancar la API y reiniciarla al cambiar los CSV.
+
+[Diseño, parámetros, pruebas y límites](docs/laboratorio.md) · [Resultados pareados del evaluador](docs/pares.json)
+
+Para una prueba ciega entregar únicamente los CSV autorizados. El repositorio, la API sin restricciones, los informes del evaluador, los escenarios y verdad/ revelan información del diseño.
+
+## México · perfil CDMX v1
+
+Dos configuraciones opcionales conservan intactos los casos anteriores. Los insumos locales, transferencias y supuestos están separados en [Calibración parcial](docs/mexico.md).
+
+```powershell
+python -m sdsc.generar casos/cdmx-01.json casos/cdmx-02.json
+python -m sdsc.diagnostico_mx
+python -m sdsc.comparar --control casos/cdmx-01.json
+python -m sdsc.carga_mx
+```
+
+Los tres análisis finales son para el evaluador. No compartir los resultados con el investigador ciego.
+
+## Evaluación restringida
+
+Ver [contrato de prueba](docs/prueba.md). La API general es para desarrollo y contiene información privilegiada. Para ensayos ciegos usar únicamente la fachada de un caso en un proceso del custodio externo al entorno de investigación.
+
+Los resultados de salón y delivery se regeneraron tras corregir la memoria de los grupos rechazados por falta de mesa. Regenerar los CSV anteriores y arrancar una sesión nueva. No combinar experimentos guardados por versiones distintas.

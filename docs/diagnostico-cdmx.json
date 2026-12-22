@@ -1,0 +1,84 @@
+{
+  "cdmx-01": {
+    "ocupacion": {
+      "total": {
+        "fotos": 26520,
+        "mesas_pct": 67.09,
+        "plazas_pct": 39.01
+      },
+      "apertura": {
+        "fotos": 6240,
+        "mesas_pct": 63.9,
+        "plazas_pct": 37.46
+      },
+      "medio_dia": {
+        "fotos": 8736,
+        "mesas_pct": 70.11,
+        "plazas_pct": 40.79
+      },
+      "tarde": {
+        "fotos": 5928,
+        "mesas_pct": 60.25,
+        "plazas_pct": 35.17
+      },
+      "cierre": {
+        "fotos": 5616,
+        "mesas_pct": 73.17,
+        "plazas_pct": 42.01
+      }
+    },
+    "espera_media_min": {
+      "llevar": 3.03,
+      "salon": 2.85
+    },
+    "grupos": {
+      "compro": 20059,
+      "sin_mesa": 3407,
+      "no_se_formo": 16,
+      "abandono": 0,
+      "sin_producto": 37
+    },
+    "refuerzos": 0
+  },
+  "cdmx-02": {
+    "ocupacion": {
+      "total": {
+        "fotos": 26520,
+        "mesas_pct": 64.19,
+        "plazas_pct": 37.73
+      },
+      "apertura": {
+        "fotos": 6240,
+        "mesas_pct": 61.9,
+        "plazas_pct": 36.74
+      },
+      "medio_dia": {
+        "fotos": 8736,
+        "mesas_pct": 67.47,
+        "plazas_pct": 39.56
+      },
+      "tarde": {
+        "fotos": 5928,
+        "mesas_pct": 56.07,
+        "plazas_pct": 33.15
+      },
+      "cierre": {
+        "fotos": 5616,
+        "mesas_pct": 70.19,
+        "plazas_pct": 40.83
+      }
+    },
+    "espera_media_min": {
+      "llevar": 3.06,
+      "salon": 2.89
+    },
+    "grupos": {
+      "compro": 21121,
+      "sin_mesa": 2860,
+      "no_se_formo": 22,
+      "abandono": 0,
+      "sin_producto": 77
+    },
+    "refuerzos": 0
+  }
+}

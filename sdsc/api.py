@@ -17,11 +17,14 @@ from threading import Lock
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from .mundo import CambioInvalido
-from .registros import TABLAS, generar
+from .registros import TABLAS as BASE, EXTRAS, generar
 
-NUM = {"cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
+TABLAS = BASE | EXTRAS
+
+NUM = {"grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
 # lo que una persona dueña podría probar en su negocio
 CAMBIOS = {
+    "local": {"mesas","delivery","adaptar","umbral_fila","limpieza","demora_caja"},
     "plantilla": {"quitar", "agregar"}, "precio": {"factor", "articulos"}, "estaciones": {"numero"},
 }
 
@@ -43,7 +46,7 @@ class Almacen:
         db = sqlite3.connect(":memory:", check_same_thread=False)
         for t, cols in TABLAS.items():
             db.execute(f"create table {t} ({', '.join(c + (' numeric' if c in NUM else ' text') for c in cols)})")
-            db.executemany(f"insert into {t} values ({','.join('?' * len(cols))})", ([f[c] for c in cols] for f in tablas[t]))
+            db.executemany(f"insert into {t} values ({','.join('?' * len(cols))})", ([f[c] for c in cols] for f in tablas.get(t, [])))
             db.execute(f"create index i_{t} on {t}(fecha)")
         return db
 
@@ -59,6 +62,8 @@ class Almacen:
             else:
                 tablas = {}
                 for t in TABLAS:
+                    if t in EXTRAS and not (self.raiz / "datos" / caso / f"{t}.csv").exists():
+                        continue
                     with open(self.raiz / "datos" / caso / f"{t}.csv", encoding="utf-8", newline="") as a:
                         tablas[t] = list(csv.DictReader(a))
             self.bases[caso, exp] = self._base(tablas)
@@ -126,6 +131,14 @@ class Almacen:
         e = {"caso": p["caso"], "cambio": c, "hasta": fecha(p.get("hasta")), "prediccion": p.get("prediccion")}
         with self.candado:
             cfg = self._config(e)
+            if c and c["tipo"] == "local":
+                from .local import validar
+                if "local" not in cfg or not CAMBIOS["local"].intersection(c):
+                    raise Malo("se requiere caso ampliado y cambio operativo")
+                try:
+                    validar(cfg["local"] | c)
+                except ValueError as exc:
+                    raise Malo(str(exc)) from None
             if not 0 <= (date.fromisoformat(cfg["fin"]) - date.fromisoformat(cfg["inicio"])).days <= 730:
                 raise Malo("hasta queda a más de dos años del inicio")
             e["id"] = hashlib.sha256(json.dumps(e, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
