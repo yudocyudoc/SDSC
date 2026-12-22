@@ -45,8 +45,10 @@ El módulo comparar usa la verdad solo para puntuar después, verifica igualdad 
 
 | Semilla | Envíos | Cambio en ventas | Cambio en margen |
 |---|---:|---:|---:|
-| 20270104 | 4,358 | +168,959 | −28,466.89 |
-| 20270105 | 4,269 | +187,382 | −14,435.13 |
-| 20270106 | 4,408 | +193,237 | −16,092.00 |
+| 20270104 | 4,158 | +207,927 | +2,710.40 |
+| 20270105 | 4,072 | +217,774 | +13,597.09 |
+| 20270106 | 4,149 | +209,698 | +3,919.51 |
+
+Estas cifras sustituyen las del commit 8c65b88. Al excluir los rechazos sin mesa del aprendizaje de espera y del boca a boca, el efecto sobre el margen cambia de signo en las tres semillas de estrés. En los pares CDMX sigue siendo negativo.
 
 El resultado depende de la comisión, el empaque, la sustitución de visitas y la congestión. No es una recomendación comercial. Para variar supuestos se puede copiar la configuración con otro identificador. El comparador admite otras semillas y proporciones.

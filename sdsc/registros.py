@@ -1,6 +1,7 @@
 """Convierte lo que pasó en lo que una cafetería digitalizada habría registrado, con sus errores normales."""
 from datetime import date
 
+from .mecanismos import semilla_dia
 from .mundo import INSUMOS, azar, simular, vigentes
 
 TABLAS = {
@@ -36,7 +37,7 @@ def registrar(cfg, R):
 
     def r(f, uso):  # azar de los registros, separado del azar del mundo
         if (f, uso) not in G:
-            G[f, uso] = azar(cfg["semilla"], (date.fromisoformat(f) - d0).days, 100 + uso)
+            G[f, uso] = azar(semilla_dia(cfg, date.fromisoformat(f)), (date.fromisoformat(f) - d0).days, 100 + uso)
         return G[f, uso]
 
     precios = {d["fecha"]: d["precio"] for d in R["dias"]}

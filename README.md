@@ -105,3 +105,9 @@ python -m sdsc.carga_mx
 ```
 
 Los tres análisis finales son para el evaluador. No compartir los resultados con el investigador ciego.
+
+## Evaluación restringida
+
+Ver [contrato de prueba](docs/prueba.md). La API general es para desarrollo y contiene información privilegiada. Para ensayos ciegos usar únicamente la fachada de un caso en un proceso del custodio externo al entorno de investigación.
+
+Los resultados de salón y delivery se regeneraron tras corregir la memoria de los grupos rechazados por falta de mesa. Regenerar los CSV anteriores y arrancar una sesión nueva. No combinar experimentos guardados por versiones distintas.

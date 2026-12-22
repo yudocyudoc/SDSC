@@ -18,9 +18,9 @@ La población de 4,000, el perfil horario, el tamaño de los grupos, la pacienci
 
 Ejecutar los comandos del README. Los archivos siguientes son salidas del evaluador y contienen información privada del mundo sintético.
 
-- [Diagnóstico](diagnostico-cdmx.json). En el control, 26,520 fotos cada cinco minutos dan 68.17 % de mesas y 39.56 % de plazas reservadas. Se pondera por tiempo de apertura. De 17 a 20 sólo se incluyen días abiertos en esa franja. El sensor de plazas representa reservas, no cuerpos sentados.
-- La espera media simulada entre llegada y entrega para compras fue 3.06 min para llevar y 2.88 en salón. Como contraste externo, la [encuesta UABC de Tijuana, p. 45](https://repositorioinstitucional.uabc.mx/server/api/core/bitstreams/41791a69-00d5-4a35-8575-861bbe44a362/content#page=53) reporta 8.59 y 9.18 minutos. Mezcla autoservicio con pedidos para llevar y usa recuerdo de los encuestados. No se ajustó la paciencia para cerrar esa diferencia.
-- [Comparación de tres pares](pares-cdmx.json). Durante los 91 días con intervención, los cambios de venta van de +103,400 a +131,377 y los de margen de −25,908.90 a −13,253.58. Sensibilidad sintética a supuestos de sustitución y gastos, sin validez comercial externa.
+- [Diagnóstico](diagnostico-cdmx.json). En el control, 26,520 fotos cada cinco minutos dan 67.09 % de mesas y 39.01 % de plazas reservadas. Se pondera por tiempo de apertura. De 17 a 20 sólo se incluyen días abiertos en esa franja. El sensor de plazas representa reservas, no cuerpos sentados.
+- La espera media simulada entre llegada y entrega para compras fue 3.03 min para llevar y 2.85 en salón. Como contraste externo, la [encuesta UABC de Tijuana, sección sobre gasto y espera](https://repositorioinstitucional.uabc.mx/server/api/core/bitstreams/41791a69-00d5-4a35-8575-861bbe44a362/content#page=53) reporta 8.59 y 9.18 minutos. Mezcla autoservicio con pedidos para llevar y usa recuerdo de los encuestados. No se ajustó la paciencia para cerrar esa diferencia.
+- [Comparación de tres pares](pares-cdmx.json). Durante los 91 días con intervención, los cambios de venta van de +100,557 a +124,366 y los de margen de −22,370.58 a −12,560.94. Sensibilidad sintética a supuestos de sustitución y gastos, sin validez comercial externa.
 - [Prueba factorial](carga-cdmx.json). Se varía una dimensión a la vez y después ambas con la misma semilla 20270104. El denominador de abandono son los grupos que entraron a la fila. Quienes se retiran por falta de mesa o deciden no formarse tienen conteos propios.
 
 ## Medición pendiente

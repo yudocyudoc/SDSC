@@ -12,6 +12,7 @@ import numpy as np
 
 from .local import Local
 from . import mexico
+from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
 TIPOS = ["oficina", "residente", "estudiante", "freelance"]
@@ -128,7 +129,7 @@ def turnos_del_dia(cfg, fecha, d):
     revisar_plan(plan)
     salen, faltan = [], []
     for t in plan:
-        r = np.random.default_rng([cfg["semilla"], d + 1000, 3, crc32(t["persona"].encode())])
+        r = np.random.default_rng([semilla_dia(cfg, fecha), d + 1000, 3, crc32(t["persona"].encode())])
         falta, tarde = r.random() < 0.025, max(0, r.normal(1, 4)) * 60
         if falta and not t["clave"]:
             faltan.append(t)
@@ -142,7 +143,9 @@ def turnos_del_dia(cfg, fecha, d):
     return salen
 
 
-def simular(cfg):
+def simular(cfg, *, entorno=None):
+    activos = controles(cfg)
+    inicial = controles({})
     ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
     s, n, P = cfg["semilla"], cfg["personas"], poblacion(cfg)
     hab, mem, cal = P["habito"], P["memoria"], P["calidad"]
@@ -164,6 +167,8 @@ def simular(cfg):
     for d in range(-CALENTAMIENTO, (fin - ini).days + 1):
         f = ini + timedelta(days=d)
         fs, real, dow = f.isoformat(), d >= 0, f.weekday()
+        s = semilla_dia(cfg, f)
+        mecanismos = activos if real else inicial
         abre, cierra = horario(f)
         lluvia, temp = mexico.clima(azar(s, d, 1), f) if mx else clima(s, d, f)
         festivo = fs in FESTIVOS
@@ -214,6 +219,9 @@ def simular(cfg):
         calidad_hoy = min([c["nivel"] for c in vigentes(cfg, f, "calidad")], default=1.0)
         # --- operación por eventos ---
         turnos = turnos_del_dia(cfg, f, d)
+        if entorno is not None and real:
+            entorno.abrir(fs, turnos)
+        refuerzo = refuerzo and mecanismos["refuerzo"]
         if local and refuerzo:
             turnos.append(dict(persona="apoyo", puesto="caja", ini=abre, fin=abre+3*3600, ritmo=1.0))
         V, Q, fila, cola = {}, [], deque(), deque()
@@ -385,7 +393,10 @@ def simular(cfg):
             pico = max(x["fila"] for x in local.fotos[:36])
             refuerzo = params["adaptar"] and pico >= params["umbral_fila"]
         # --- memoria y hábito ---
-        hab *= .988
+        if entorno is not None and real:
+            entorno.cerrar(fs, V, local)
+        if mecanismos["habito"]:
+            hab *= .988
         compra_hoy = np.zeros(n, bool)
         idos = np.array(list(V), int)
         if len(idos):
@@ -396,15 +407,12 @@ def simular(cfg):
                 tolerancia = tolerancia + np.array([params["viaje"] if v["canal"] == "delivery" else 0 for v in V.values()])
             total = esp + np.array([v["viaje_min"] for v in V.values()]) if local else esp
             ok = np.array([x == "compro" for x in res]) & (total <= tolerancia)
-            mem[idos] += .3 * (esp - mem[idos])
-            hab[idos] = np.where(ok, hab[idos] + .13 * (1 - hab[idos]) * calidad_hoy, hab[idos] * .72)
+            recordar(mem, idos, esp, res, P["vinculos"], cfg["boca_a_boca"], mecanismos)
+            if mecanismos["habito"]:
+                hab[idos] = np.where(ok, hab[idos] + .13 * (1 - hab[idos]) * calidad_hoy, hab[idos] * .72)
             bebio = idos[[x == "compro" for x in res]]
             cal[bebio] += .25 * (calidad_hoy - cal[bebio])
             compra_hoy[bebio] = True
-            # boca a boca: quien fue hoy mueve un poco la expectativa de sus vínculos
-            for i, e in zip(idos, esp):
-                a = P["vinculos"][i]
-                mem[a] += cfg["boca_a_boca"] * (e - mem[a])
         compras28.append(compra_hoy)
         # --- cierre: merma, conteo y pedidos ---
         merma = dict.fromkeys(stock, 0.0)
