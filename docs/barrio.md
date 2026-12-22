@@ -4,17 +4,29 @@ El perfil [barrio-01](../casos/barrio-01.json) permite investigar dos problemas 
 
 ## Resultados de desarrollo
 
-Cinco condiciones de 182 días, cada una con las mismas tres semillas. Promedios entre corridas, pesos por 30 días. El periodo observado va del 4 de enero al 4 de julio de 2027 con 140 días previos de calentamiento. Cada condición se activa desde el primer día observado. [Resultados por réplica](barrio.json).
+Cinco condiciones de 182 días por tres semillas. Del 4 de enero al 4 de abril de 2027 hay 91 días de referencia tras el calentamiento. El 5 de abril comienza el cambio y continúa durante los 91 días restantes y los avances. Para cada semilla, los cinco historiales anteriores coinciden. [Resultados por réplica y periodo](barrio.json).
 
-| Condición | Pasos/día | Tickets reales/día | Abandono entre formados | Ventas | Margen parcial |
+Promedios diarios de tres semillas. El tránsito real sólo lo ve el evaluador. Los tickets son folios distintos registrados y la venta registrada se calcula en MXN con cantidad por precio en caja.
+
+| Condición | Pasos después | Tickets antes | Tickets después | Venta antes | Venta después |
 |---|---:|---:|---:|---:|---:|
-| Base | 1,840 | 102.27 | 0.01 % | 329,859 | 95,311 |
-| Derivar 20 % de intenciones a app | 1,803 | 109.18 | 0.01 % | 352,868 | 84,437 |
-| Reducir probabilidad de paso de .32 a .24 | 1,383 | 76.58 | <0.01 % | 248,964 | 36,398 |
-| Reducir multiplicador de captación de 3 a 2.25 | 1,840 | 79.78 | <0.01 % | 258,264 | 43,358 |
-| Duplicar duración de caja | 1,840 | 87.61 | 0.68 % | 283,976 | 61,633 |
+| Sin cambio | 1,840 | 102.03 | 102.10 | 10,984 | 10,954 |
+| App al 20 % | 1,804 | 102.03 | 108.07 | 10,984 | 11,628 |
+| Paso de .32 a .24 | 1,383 | 102.03 | 77.19 | 10,984 | 8,375 |
+| Captación de 3 a 2.25 | 1,840 | 102.03 | 80.85 | 10,984 | 8,712 |
+| Doble duración de caja | 1,840 | 102.03 | 90.41 | 10,984 | 9,739 |
 
-Una caída a unos 78 tickets admite dos explicaciones próximas en volumen. El conteo exterior ayuda a separarlas si existe una referencia comparable anterior. Un solo conteo posterior, sin línea base ni control de horario y clima, no identifica la causa. Con app, 23.18 pedidos diarios sólo añaden 6.91 tickets totales. Cambian la capacidad disponible, los canales y la experiencia futura. No se estima demanda nueva captada por el marketplace.
+El POS permite detectar el cambio en un solo caso. Un aforo nuevo no recupera el anterior. En ausencia de una referencia independiente, Buffalo debe mantener abiertas las explicaciones compatibles. El contraste antes/después tampoco aísla por sí solo el efecto del cambio frente a estacionalidad u otras causas.
+
+Para iniciar una sesión de desarrollo en el proceso del custodio se usa el constructor del escenario. El JSON barrio-01 sin modificaciones sigue siendo el control. Cada escenario necesita un archivo de sesión distinto.
+
+```python
+from sdsc.contraste_barrio import escenario
+from sdsc.prueba import Sesion
+sesion = Sesion(escenario("menos_paso"), "desarrollo-paso.sqlite")
+```
+
+Opciones disponibles para el custodio en este ejemplo público: base, app, menos_paso, menor_captacion y caja_lenta. No se transmite el nombre del escenario por HTTP.
 
 ### Prueba del horario de medición
 
@@ -58,7 +70,7 @@ python -m sdsc.muestreo
 python -m unittest discover -s tests
 ```
 
-El primer comando escribe CSV en datos/barrio-01 y estados privados de desarrollo en verdad/barrio-01. El segundo y tercero imprimen JSON. En [la fachada restringida](prueba.md), GET /estado incluye unidades y tarifas. POST /medir/entrevista cuesta cero, banqueta y terminal dos puntos cada una y muestra tres. GET /datos/ seguido del nombre entrega lo adquirido. La muestra tiene una ventana configurada antes de iniciar. Para comparar horarios usar el experimento local. El investigador no debe acceder al árbol de archivos, la API general ni los resultados de evaluación en una prueba ciega. Estos ejemplos son públicos.
+El primer comando escribe CSV en datos/barrio-01 y estados privados de desarrollo en verdad/barrio-01. El segundo y tercero imprimen JSON. En [la fachada restringida](prueba.md), GET /estado incluye unidades y tarifas. POST /medir/entrevista cuesta cero, banqueta y terminal dos puntos cada una y muestra tres. GET /datos/ seguido del nombre entrega lo adquirido. Banqueta y muestra requieren un plan de días y horas para el futuro. Consultar [la agenda](prueba.md#trabajo-de-campo). El experimento local de horarios usa el historial completo sólo para evaluación. El investigador no debe acceder al árbol de archivos, la API general ni los resultados de evaluación en una prueba ciega. Estos ejemplos son públicos.
 
 ## Economía física
 

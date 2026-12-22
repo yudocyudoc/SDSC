@@ -90,11 +90,20 @@ def costear(g, p, inventario, lineas):
 
 def observar(p, R, T, azar, hora):
     T.update({k:[] for k in COLUMNAS})
+    def programado(tabla, fecha, segundo):
+        # Los diagnósticos fuera de la sesión conservan el diseño completo.
+        if "agenda" not in p:
+            return tabla=="banqueta" or p["desde"] <= segundo/3600 < p["hasta"]
+        return any(a["tabla"] == tabla and a["inicio"] <= fecha <= a["fin"]
+                   and a["desde"]*3600 <= segundo < a["hasta"]*3600 for a in p["agenda"])
+
     for x in R["calle"]:
+        if not programado("banqueta", x["fecha"], x["segundo"]):
+            continue
         n = azar(x["fecha"],15).binomial(x["personas"],1-p["omision"])
         T["banqueta"].append(dict(fecha=x["fecha"],hora=hora(x["segundo"]),peatones=int(n)))
     for v in R["visitas"]:
-        if v["canal"]=="delivery" or not p["desde"] <= v["llega"]/3600 < p["hasta"]:
+        if v["canal"]=="delivery" or not programado("muestra", v["dia"], v["llega"]):
             continue
         r = azar(v["dia"],16)
         if r.random() >= p["muestreo"]:

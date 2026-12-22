@@ -7,7 +7,11 @@ import secrets
 import sqlite3
 
 from . import barrio
+from .mundo import horario
+
 from .registros import generar
+
+CAMPO = {"banqueta", "muestra"}
 
 # Proyecciones explícitas. Nunca exponer folios correlativos del motor.
 COLUMNAS = {
@@ -27,12 +31,18 @@ class Sesion:
         # HTTPServer procesa una petición a la vez, incluso si corre en otro hilo.
         self.db = sqlite3.connect(archivo, check_same_thread=False)
         self.db.execute("create table if not exists estado(id integer primary key, datos text)")
+        cfg = json.loads(json.dumps(cfg))
+        if "barrio" in cfg:
+            cfg["barrio"]["agenda"] = []
         inicial = dict(cfg=cfg, cupo=cupo, saldo=presupuesto, tablas=["pos"], eventos=[], sal=secrets.token_hex(32))
         self.db.execute("insert or ignore into estado values(1,?)", (json.dumps(inicial),))
         self.db.commit()
         self.estado = json.loads(self.db.execute("select datos from estado where id=1").fetchone()[0])
         if self.estado["cfg"]["id"] != cfg["id"] or self.estado["cfg"]["semilla"] != cfg["semilla"]:
             raise ValueError("base de sesión ajena")
+        if "barrio" in cfg and "agenda" not in self.estado["cfg"].get("barrio", {}):
+            self.db.close()
+            raise ValueError("Sesión anterior al muestreo prospectivo. Usar otra base.")
         self.datos = self.motor(self.estado["cfg"])[0]
         self.folios = {}
 
@@ -44,12 +54,49 @@ class Sesion:
     def resumen(self):
         e = self.estado
         return dict(hasta=e["cfg"]["fin"], saldo=e["saldo"], cupo=e["cupo"],
+                    agenda=e["cfg"].get("barrio", {}).get("agenda", []),
+                    prospectivas=sorted(CAMPO.intersection(self.datos)),
                     autorizadas=e["tablas"], tarifas={k:v for k,v in COSTOS.items() if k in self.datos},
                     unidades={k:v for k,v in barrio.UNIDADES.items() if k in self.datos})
 
-    def medir(self, tabla):
+    def programar(self, tabla, plan):
+        e = self.estado
+        if not isinstance(plan, dict) or set(plan) != {"dias","desde","hasta"}:
+            raise ValueError
+        dias, desde, hasta = (plan[k] for k in ("dias","desde","hasta"))
+        if not all(type(n) is int for n in (dias,desde,hasta)):
+            raise ValueError
+        if not 1 <= dias <= min(28,28*e["cupo"]) or not 7 <= desde < hasta <= 20:
+            raise ValueError
+        cfg = json.loads(json.dumps(e["cfg"]))
+        agenda = cfg["barrio"]["agenda"]
+        inicio = date.fromisoformat(cfg["fin"]) + timedelta(days=1)
+        fin = inicio + timedelta(days=dias-1)
+        if not any(max(desde*3600, a) < min(hasta*3600, b)
+                   for a,b in (horario(inicio+timedelta(days=i)) for i in range(dias))):
+            raise ValueError
+        nueva = dict(tabla=tabla, inicio=inicio.isoformat(), fin=fin.isoformat(),
+                     desde=desde, hasta=hasta)
+        if nueva in agenda:
+            return self.resumen()
+        if any(a["tabla"]==tabla and a["fin"]>=nueva["inicio"] and
+               a["desde"]<hasta and desde<a["hasta"] for a in agenda):
+            raise ValueError
+        saldo = e["saldo"] - COSTOS[tabla]
+        if saldo < 0:
+            raise ValueError
+        agenda.append(nueva)
+        tablas = list(dict.fromkeys(e["tablas"]+[tabla]))
+        self.guardar(dict(e, cfg=cfg, saldo=saldo, tablas=tablas, eventos=e["eventos"]+[nueva]))
+        return self.resumen()
+
+    def medir(self, tabla, plan=None):
         e = self.estado
         if tabla not in COSTOS or tabla not in self.datos:
+            raise ValueError
+        if tabla in CAMPO:
+            return self.programar(tabla, plan)
+        if plan is not None:
             raise ValueError
         if tabla not in e["tablas"]:
             saldo = e["saldo"] - COSTOS[tabla]
@@ -141,7 +188,11 @@ def servidor(sesion, clave, puerto=8011):
                         raise ValueError
                     salida = sesion.avanzar(p)
                 elif self.command == "POST" and self.path.startswith("/medir/"):
-                    salida = sesion.medir(self.path[7:])
+                    n = int(self.headers.get("Content-Length","0"))
+                    if not 0 <= n <= 2048:
+                        raise ValueError
+                    plan = json.loads(self.rfile.read(n)) if n else None
+                    salida = sesion.medir(self.path[7:], plan)
                 else:
                     raise ValueError
             except (ValueError,TypeError,RecursionError):

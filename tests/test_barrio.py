@@ -61,11 +61,11 @@ class Barrio(unittest.TestCase):
         sesion = Sesion(BASE,":memory:",motor=lambda cfg:(self.t,self.r))
         self.addCleanup(sesion.db.close)
         for tabla in ("entrevista","muestra","terminal"):
-            sesion.medir(tabla)
+            sesion.medir(tabla, dict(dias=2,desde=8,hasta=10) if tabla=="muestra" else None)
             json.dumps(sesion.leer(tabla),allow_nan=False)
         self.assertEqual(sesion.resumen()["saldo"],1)
         with self.assertRaises(ValueError):
-            sesion.medir("banqueta")
+            sesion.medir("banqueta",dict(dias=1,desde=8,hasta=10))
         self.assertTrue({x["ticket_id"] for x in sesion.leer("pos")} &
                         {x["ticket_id"] for x in sesion.leer("terminal")})
         self.assertNotIn("calle",sesion.resumen()["tarifas"])

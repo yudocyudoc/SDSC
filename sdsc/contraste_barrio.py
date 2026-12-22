@@ -1,5 +1,6 @@
 """python -m sdsc.contraste_barrio > docs/barrio.json"""
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 from statistics import mean
 import json
@@ -7,8 +8,7 @@ import numpy as np
 from .registros import generar
 
 
-def evaluar(c):
-    T, R = generar(c)
+def evaluar(T, R):
     dias = len(R["dias"])
     v = [x for x in R["visitas"] if x["canal"]!="delivery"]
     r = Counter(x["resultado"] for x in v)
@@ -45,22 +45,53 @@ def evaluar(c):
         margen_pct=100*g["margen"]/g["ventas"], **g).items()}
 
 
-def correr(prueba):
-    nombre, semilla, cambio = prueba
+CAMBIOS = {
+    "base":None, "app":dict(tipo="local",delivery=.2),
+    "menos_paso":dict(tipo="calle",paso=.24),
+    "menor_captacion":dict(tipo="calle",captacion=2.25),
+    "caja_lenta":dict(tipo="local",demora_caja=2.5)
+}
+
+
+def escenario(nombre, semilla=20270104):
+    cambio = CAMBIOS[nombre]
     c = json.loads(Path("casos/barrio-01.json").read_text(encoding="utf-8"))
     c["semilla"] = semilla
+    c["id"] = "barrio-" + nombre
     if cambio:
-        c["cambios"].append(dict(cambio,desde=c["inicio"]))
-    return dict(escenario=nombre,semilla=semilla,datos=evaluar(c))
+        inicio = date.fromisoformat(c["inicio"])
+        dias = (date.fromisoformat(c["fin"])-inicio).days+1
+        c["cambios"].append(dict(cambio,desde=(inicio+timedelta(days=dias//2)).isoformat()))
+    return c
+
+
+def correr(prueba):
+    nombre, semilla = prueba
+    c = escenario(nombre, semilla)
+    T, R = generar(c)
+    corte = R["dias"][len(R["dias"])//2]["fecha"]
+
+    def tramo(posterior):
+        def dentro(f):
+            return (f >= corte) == posterior
+        t = {k:[x for x in T[k] if dentro(x["fecha"])] for k in ("pos","muestra","sensor")}
+        r = {}
+        for k in ("dias","visitas","salon","lineas","gestion","inventario","calle","envios"):
+            def fecha(x):
+                if isinstance(x, tuple):
+                    return x[0]
+                return x["dia" if k=="visitas" else "fecha"]
+            r[k] = [x for x in R[k] if dentro(fecha(x))]
+        datos = evaluar(t,r)
+        datos["venta_pos_dia"] = round(sum(x["cantidad"]*x["precio_unitario"] for x in t["pos"])/len(r["dias"]),2)
+        return datos
+
+    return dict(escenario=nombre, semilla=semilla, corte=corte,
+                antes=tramo(False), despues=tramo(True))
 
 
 if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
-    pruebas = [(k,s,c) for k,c in {
-        "base":None, "app":dict(tipo="local",delivery=.2),
-        "menos_paso":dict(tipo="calle",paso=.24),
-        "menor_captacion":dict(tipo="calle",captacion=2.25),
-        "caja_lenta":dict(tipo="local",demora_caja=2.5)
-    }.items() for s in [20270104,20270105,20270106]]
+    pruebas = [(k,s) for k in CAMBIOS for s in [20270104,20270105,20270106]]
     with ProcessPoolExecutor(3) as pool:
         print(json.dumps(list(pool.map(correr,pruebas)),indent=2,allow_nan=False))
