@@ -28,6 +28,7 @@ class Personal(unittest.TestCase):
         self.s = Sesion(cfg, ":memory:")
         self.addCleanup(self.s.db.close)
 
+    @patch("sdsc.prueba.secrets.randbits", new=lambda bits: 20270104)
     def test_http(self):
         s = self.s
         http = servidor(s, "x"*32, 0)
@@ -60,6 +61,7 @@ class Personal(unittest.TestCase):
         self.s.avanzar(dict(dias=2, accion="observar", prediccion="sin cambio"))
         self.assertEqual([x["fecha"] for x in self.s.leer("observacion")], [DIA]*12)
 
+    @patch("sdsc.prueba.secrets.randbits", new=lambda bits: 20270104)
     def test_movimientos(self):
         for p in (pedido("reasignar", codigo="T2"), pedido("mover_turno", codigo="T2",
                   inicio=12, fin=18, fechas=["2027-01-13"], puesto="barra")):

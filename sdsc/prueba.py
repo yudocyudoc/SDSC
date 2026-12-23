@@ -43,6 +43,9 @@ class Sesion:
         if self.limitada:
             presupuesto, cupo = ensayo.PUNTOS, ensayo.AVANCES
             cfg["corte_ensayo"] = cfg["fin"]
+            negocio = cfg["negocio_declarado"]
+            if negocio.setdefault("dias_en_juego", 78) != 78:
+                raise ValueError("Horizonte distinto al del ensayo")
             ensayo.validar(cfg)
         self.v2 = cfg.get("interfaz_personal", 1) == 2
         if self.v2:
@@ -206,7 +209,11 @@ class Sesion:
         fechas = [(ayer + timedelta(days=i+1)).isoformat() for i in range(dias)]
         cfg["fin"] = fechas[-1]
         for f in fechas:
-            cfg.setdefault("innovaciones", {})[f] = secrets.randbits(63)
+            if self.limitada and "futuro_comun" in cfg:
+                semilla = cfg["futuro_comun"][f]
+            else:
+                semilla = secrets.randbits(63)
+            cfg.setdefault("innovaciones", {})[f] = semilla
         if self.limitada:
             if accion not in ensayo.ACCIONES:
                 raise ValueError
