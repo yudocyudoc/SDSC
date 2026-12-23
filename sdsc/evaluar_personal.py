@@ -7,7 +7,7 @@ from concurrent.futures import ProcessPoolExecutor
 from . import ensayo
 from .mundo import simular
 
-CASOS, REPETICIONES, DIAS, ELEGIBLES = 12, 12, 91, 78
+CASOS, REPETICIONES, DIAS, ELEGIBLES = 12, 48, 91, 78
 CRITICO = 4.5
 
 
@@ -16,9 +16,10 @@ def calendario(c):
     return [(corte + timedelta(days=i)).isoformat() for i in range(1, DIAS+1)]
 
 
-def intervalo(x, y):
+def intervalo(x, y, n=None):
     """Contraste pareado x-y en pesos acumulados o minutos."""
-    if len(x) != REPETICIONES or len(y) != REPETICIONES:
+    n = REPETICIONES if n is None else n
+    if len(x) != n or len(y) != n:
         raise ValueError("Bloque incompleto")
     d = [a-b for a,b in zip(x,y)]
     if not all(map(isfinite,d)):
@@ -104,6 +105,10 @@ def simular_opciones(c, panel, trabajadores=2, recorrido=None):
 
 
 def calificar(c, filas, eleccion, miran):
+    return _calificar(c, filas, eleccion, miran, REPETICIONES)
+
+
+def _calificar(c, filas, eleccion, miran, repeticiones):
     validar(c)
     if len(filas)!=1+len(c["opciones_ensayo"]):
         raise ValueError("Menú incompleto")
@@ -111,7 +116,7 @@ def calificar(c, filas, eleccion, miran):
     tol = .25*n["costo_turno"]*ELEGIBLES
     valor = [[r["margen"] for r in op] for op in filas]
     espera = [[r["espera"] for r in op] for op in filas]
-    limites = [intervalo(w,espera[0]) for w in espera]
+    limites = [intervalo(w,espera[0],repeticiones) for w in espera]
     aptas = [i for i,(_,hi) in enumerate(limites) if hi<=n["espera_extra_aceptable"]]
     posibles = [i for i,(lo,_) in enumerate(limites) if lo<=n["espera_extra_aceptable"]]
     mejor = max(aptas,key=lambda i:mean(valor[i]))
@@ -122,7 +127,7 @@ def calificar(c, filas, eleccion, miran):
     i = eleccion
     if type(i) is not int or i not in range(len(filas)):
         raise ValueError("Opción ajena al menú")
-    vs = {j:intervalo(valor[j],valor[i]) for j in posibles}
+    vs = {j:intervalo(valor[j],valor[i],repeticiones) for j in posibles}
     bajo = max([0]+[vs[j][0] for j in aptas])
     alto = max([0]+[v[1] for v in vs.values()])
     exacta = i in aptas and all(hi < 0 for j,(_,hi) in vs.items() if j!=i)
