@@ -67,14 +67,15 @@ class Sesion:
             raise ValueError("Use otra sesión para cambiar de versión")
         if self.limitada:
             self.columnas = {k:v for k,v in self.columnas.items() if k in ensayo.FUENTES}
-        self.datos = self.generar(self.estado["cfg"])
+        self.datos, self._extras = self.generar(self.estado["cfg"])
         self.folios = {}
 
     def generar(self, cfg):
         datos = self.motor(cfg)[0]
+        extras = [t for t in datos.get("turnos", []) if t["persona_id"] == "__extra__"]
         if self.limitada:
-            return {k:v for k,v in datos.items() if k in ensayo.FUENTES}
-        return datos
+            datos = {k:v for k,v in datos.items() if k in ensayo.FUENTES}
+        return datos, extras
 
     def guardar(self, estado):
         with self.db:
@@ -92,7 +93,7 @@ class Sesion:
             oferta["nomina_extra"] = [dict(fecha=t["fecha"], mxn=round(
                 (int(t["salida"][:2])*60+int(t["salida"][3:5]) -
                  int(t["entrada"][:2])*60-int(t["entrada"][3:5])) * oferta["salario_hora_mxn"]/60, 2))
-                for t in self.datos.get("turnos", []) if t["persona_id"] == "__extra__"]
+                for t in self._extras]
             if self.v2:
                 v2.oferta(e["cfg"], oferta)
             adicional["personal"] = oferta
@@ -226,7 +227,7 @@ class Sesion:
             interfaz.aplicar(cfg, accion, peticion["plan"], fechas)
         elif acciones[accion]:
             cfg["cambios"].append(dict(acciones[accion], desde=fechas[0], hasta=fechas[-1]))
-        datos = self.generar(cfg)
+        datos, extras = self.generar(cfg)
         for k in self.columnas.keys() & self.datos.keys():
             if self.v2 and k in ("declaraciones", "competencias"):
                 continue  # Son fotos de la plantilla vigente, no registros históricos.
@@ -236,7 +237,7 @@ class Sesion:
             json.dumps(self._proyectar(tabla, datos), allow_nan=False)
         self.guardar(dict(e, cfg=cfg, cupo=e["cupo"]-1,
                           eventos=e["eventos"]+[dict(peticion, desde=fechas[0], hasta=fechas[-1])]))
-        self.datos = datos
+        self.datos, self._extras = datos, extras
         return self.resumen()
 
 
