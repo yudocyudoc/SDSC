@@ -39,13 +39,20 @@ class Limites(unittest.TestCase):
                                plan=dict(puesto="caja",inicio=h,fin=12,fechas=[f])))
         self.assertEqual(s.resumen(),antes)
 
-    def test_aprendizaje_basico(self):
+    @patch("sdsc.prueba.secrets.randbits", return_value=126)
+    def test_aprendizaje_basico(self, _azar):
         s = self.s
         for k in ("pico","cronometro"):
             s.medir(k,dict(dias=2,desde=8,hasta=12))
         s.avanzar(dict(dias=2,accion="contratar",prediccion="bajará la fila",
                        plan=dict(inicio=8,fin=12,puesto="caja",fechas=["2027-01-11"])))
         self.assertTrue(s.leer("cronometro"))
+        self.assertNotIn("turnos", s.datos)
+        with self.assertRaises(ValueError):
+            s.leer("turnos")
+        p = s.resumen()["personal"]
+        self.assertEqual([r["fecha"] for r in p["nomina_extra"]], ["2027-01-11"])
+        self.assertGreater(p["nomina_extra"][0]["mxn"], 0)
         self.assertTrue(s.leer("pico"))
         self.assertTrue(all(r["miran"] is None for r in s.leer("pico")))
         cfg = s.estado["cfg"]
