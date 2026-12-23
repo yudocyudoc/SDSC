@@ -6,12 +6,12 @@ import hmac
 import secrets
 import sqlite3
 
-from . import barrio, pagos, personal
+from . import barrio, pagos, personal, personal_v2 as v2
 from .mundo import horario
 
 from .registros import generar
 
-CAMPO = {"banqueta", "muestra", "observacion"}
+CAMPO = {"pico", "cronometro", "banqueta", "muestra", "observacion"}
 
 # Proyecciones explícitas. Nunca exponer folios correlativos del motor.
 COLUMNAS = {
@@ -22,7 +22,7 @@ COLUMNAS = {
     "salon": "fecha hora mesas plazas ocupadas sentados limpieza",
     "comandas": "fecha hora_emision hora_cierre articulo",
 }
-COSTOS = dict(observacion=3,cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
+COSTOS = dict(**v2.COSTOS, observacion=3,cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
 
 
 class Sesion:
@@ -39,6 +39,11 @@ class Sesion:
         cfg = json.loads(json.dumps(cfg))
         if "barrio" in cfg:
             cfg["barrio"]["agenda"] = []
+        self.v2 = cfg.get("interfaz_personal", 1) == 2
+        if self.v2:
+            v2.preparar(cfg)
+            self.columnas.update(v2.COLUMNAS)
+            self.unidades.update(v2.UNIDADES)
         inicial = dict(cfg=cfg, cupo=cupo, saldo=presupuesto, tablas=["pos"], eventos=[], sal=secrets.token_hex(32))
         self.db.execute("insert or ignore into estado values(1,?)", (json.dumps(inicial),))
         self.db.commit()
@@ -48,6 +53,9 @@ class Sesion:
         if "barrio" in cfg and "agenda" not in self.estado["cfg"].get("barrio", {}):
             self.db.close()
             raise ValueError("Sesión anterior al muestreo prospectivo. Usar otra base.")
+        if self.estado["cfg"].get("interfaz_personal", 1) != cfg.get("interfaz_personal", 1):
+            self.db.close()
+            raise ValueError("Use otra sesión para cambiar de versión")
         self.datos = self.motor(self.estado["cfg"])[0]
         self.folios = {}
 
@@ -65,6 +73,8 @@ class Sesion:
                 (int(t["salida"][:2])*60+int(t["salida"][3:5]) -
                  int(t["entrada"][:2])*60-int(t["entrada"][3:5])) * oferta["salario_hora_mxn"]/60, 2))
                 for t in self.datos.get("turnos", []) if t["persona_id"] == "__extra__"]
+            if self.v2:
+                v2.oferta(e["cfg"], oferta)
             adicional["personal"] = oferta
         return dict(**adicional, hasta=e["cfg"]["fin"], saldo=e["saldo"], cupo=e["cupo"],
                     agenda=e["cfg"].get("barrio", {}).get("agenda", []),
@@ -156,7 +166,7 @@ class Sesion:
 
     def avanzar(self, peticion):
         e = self.estado
-        laboral = peticion.get("accion") in personal.ACCIONES
+        laboral = peticion.get("accion") in (personal.ACCIONES + (v2.ACCIONES if self.v2 else ()))
         claves = {"dias","accion","prediccion"}
         if laboral:
             claves.add("plan")
@@ -179,11 +189,14 @@ class Sesion:
         if laboral:
             if "barrio" not in cfg:
                 raise ValueError
-            personal.aplicar(cfg, accion, peticion["plan"], fechas)
+            interfaz = v2 if accion in v2.ACCIONES else personal
+            interfaz.aplicar(cfg, accion, peticion["plan"], fechas)
         elif acciones[accion]:
             cfg["cambios"].append(dict(acciones[accion], desde=fechas[0], hasta=fechas[-1]))
         datos = self.motor(cfg)[0]
         for k in self.columnas.keys() & self.datos.keys():
+            if self.v2 and k in ("declaraciones", "competencias"):
+                continue  # Son fotos de la plantilla vigente, no registros históricos.
             if datos[k][:len(self.datos[k])] != self.datos[k]:
                 raise RuntimeError("historial modificado")
         for tabla in e["tablas"]:

@@ -193,6 +193,9 @@ def simular(cfg, *, entorno=None):
         afinidad = azar(s, -999, 65).random(n)
         R["movimientos"] = []
     equipo = Equipo(cfg) if "aprendizaje" in cfg else None
+    interfaz2 = cfg.get("interfaz_personal") == 2
+    if interfaz2:
+        R.update(pico_v2=[], tiempos_v2=[])
     if equipo:
         R["practica"] = equipo.historial
         R["tutorias"] = equipo.sesiones
@@ -422,6 +425,8 @@ def simular(cfg, *, entorno=None):
             elif que == "cobrado":
                 i, x = z
                 if aprender and x["persona"] != "APP":
+                    if interfaz2:
+                        R["tiempos_v2"].append((fs, V[i]["atiende"], tt, "cobro", 1))
                     aprender.practicar(x["persona"], "cobro", segundos=tt-V[i]["atiende"])
                 if financiero:
                     reserva = stock.copy(), consumo.copy(), ventas_pan.copy()
@@ -462,6 +467,8 @@ def simular(cfg, *, entorno=None):
             elif que == "lista":
                 lote, x = z
                 if aprender:
+                    if interfaz2:
+                        R["tiempos_v2"].append((fs, lote[0]["inicio"], tt, "preparacion", len(lote)))
                     aprender.practicar(x["persona"], tarea(lote[0]["articulo"], bebidas),
                                        len(lote), (tt-lote[0]["inicio"])/len(lote))
                 for b in lote:
@@ -523,6 +530,8 @@ def simular(cfg, *, entorno=None):
                 esperando = sum(not V[i]["resultado"] for i in fila)
                 if real:
                     R["fila"].append((fs, z, esperando, len(cola)))
+                    if interfaz2:
+                        R["pico_v2"].append((fs, z, esperando, len({b["ticket"] for b in cola})))
                 if local:
                     local.foto(fs, tt, esperando, len(cola))
             avanzar(tt)

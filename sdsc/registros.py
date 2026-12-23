@@ -149,9 +149,15 @@ def registrar(cfg, R):
     if "pagos" in cfg:
         from .pagos import observar
         observar(cfg, R, T, perdidos, hhmm)
+    if cfg.get("interfaz_personal") == 2:
+        from .personal_v2 import registrar as personal
+        personal(cfg, R, T, r, hhmm)
     return T
 
 
 def generar(cfg):
+    if cfg.get("interfaz_personal") == 2:
+        from .personal_v2 import preparar
+        preparar(cfg)
     R = simular(cfg)
     return registrar(cfg, R), R
