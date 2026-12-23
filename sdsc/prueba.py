@@ -6,12 +6,12 @@ import hmac
 import secrets
 import sqlite3
 
-from . import barrio, pagos
+from . import barrio, pagos, personal
 from .mundo import horario
 
 from .registros import generar
 
-CAMPO = {"banqueta", "muestra"}
+CAMPO = {"banqueta", "muestra", "observacion"}
 
 # Proyecciones explícitas. Nunca exponer folios correlativos del motor.
 COLUMNAS = {
@@ -22,7 +22,7 @@ COLUMNAS = {
     "salon": "fecha hora mesas plazas ocupadas sentados limpieza",
     "comandas": "fecha hora_emision hora_cierre articulo",
 }
-COSTOS = dict(cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
+COSTOS = dict(observacion=3,cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
 
 
 class Sesion:
@@ -58,7 +58,15 @@ class Sesion:
 
     def resumen(self):
         e = self.estado
-        return dict(hasta=e["cfg"]["fin"], saldo=e["saldo"], cupo=e["cupo"],
+        adicional = {}
+        if "barrio" in e["cfg"]:
+            oferta = personal.oferta(e["cfg"])
+            oferta["nomina_extra"] = [dict(fecha=t["fecha"], mxn=round(
+                (int(t["salida"][:2])*60+int(t["salida"][3:5]) -
+                 int(t["entrada"][:2])*60-int(t["entrada"][3:5])) * oferta["salario_hora_mxn"]/60, 2))
+                for t in self.datos.get("turnos", []) if t["persona_id"] == "__extra__"]
+            adicional["personal"] = oferta
+        return dict(**adicional, hasta=e["cfg"]["fin"], saldo=e["saldo"], cupo=e["cupo"],
                     agenda=e["cfg"].get("barrio", {}).get("agenda", []),
                     prospectivas=sorted(CAMPO.intersection(self.datos)),
                     autorizadas=e["tablas"], tarifas={k:v for k,v in COSTOS.items() if k in self.datos},
@@ -66,7 +74,7 @@ class Sesion:
 
     def programar(self, tabla, plan):
         e = self.estado
-        if not isinstance(plan, dict) or set(plan) != {"dias","desde","hasta"}:
+        if not isinstance(plan, dict) or set(plan) not in ({"dias","desde","hasta"}, {"dias","desde","hasta","fechas"}):
             raise ValueError
         dias, desde, hasta = (plan[k] for k in ("dias","desde","hasta"))
         if not all(type(n) is int for n in (dias,desde,hasta)):
@@ -77,15 +85,31 @@ class Sesion:
         agenda = cfg["barrio"]["agenda"]
         inicio = date.fromisoformat(cfg["fin"]) + timedelta(days=1)
         fin = inicio + timedelta(days=dias-1)
+        seleccion = plan.get("fechas")
+        if "fechas" in plan:
+            validas = {(inicio+timedelta(days=i)).isoformat() for i in range(dias)}
+            if (not isinstance(seleccion, list) or not seleccion or
+                    any(not isinstance(f, str) or f not in validas for f in seleccion)
+                    or len(set(seleccion)) != len(seleccion)):
+                raise ValueError
+            for f in seleccion:
+                a, b = horario(date.fromisoformat(f))
+                if max(desde*3600, a) >= min(hasta*3600, b):
+                    raise ValueError
         if not any(max(desde*3600, a) < min(hasta*3600, b)
                    for a,b in (horario(inicio+timedelta(days=i)) for i in range(dias))):
             raise ValueError
         nueva = dict(tabla=tabla, inicio=inicio.isoformat(), fin=fin.isoformat(),
                      desde=desde, hasta=hasta)
+        if seleccion:
+            nueva["fechas"] = sorted(seleccion)
         if nueva in agenda:
             return self.resumen()
         if any(a["tabla"]==tabla and a["fin"]>=nueva["inicio"] and
-               a["desde"]<hasta and desde<a["hasta"] for a in agenda):
+               a["desde"]<hasta and desde<a["hasta"] and
+               any(a["inicio"] <= f <= a["fin"] and f in a.get("fechas", [f])
+                   for f in nueva.get("fechas", [(inicio+timedelta(days=i)).isoformat() for i in range(dias)]))
+               for a in agenda):
             raise ValueError
         saldo = e["saldo"] - COSTOS[tabla]
         if saldo < 0:
@@ -132,7 +156,11 @@ class Sesion:
 
     def avanzar(self, peticion):
         e = self.estado
-        if not e["cupo"] or set(peticion) != {"dias","accion","prediccion"}:
+        laboral = peticion.get("accion") in personal.ACCIONES
+        claves = {"dias","accion","prediccion"}
+        if laboral:
+            claves.add("plan")
+        if not e["cupo"] or set(peticion) != claves:
             raise ValueError
         dias, accion, pred = (peticion[k] for k in ("dias","accion","prediccion"))
         if type(dias) is not int or not 1 <= dias <= 28 or not isinstance(pred,str) or not pred.strip():
@@ -140,7 +168,7 @@ class Sesion:
         acciones = {"observar":None, "caja_rapida":dict(tipo="local", demora_caja=.7),
                     "estacion_extra":dict(tipo="estaciones",numero=e["cfg"]["estaciones"]+1),
                     "descuento":dict(tipo="precio",factor=.9)}
-        if not isinstance(accion,str) or accion not in acciones:
+        if not isinstance(accion,str) or (not laboral and accion not in acciones):
             raise ValueError
         cfg = json.loads(json.dumps(e["cfg"]))
         ayer = date.fromisoformat(cfg["fin"])
@@ -148,7 +176,11 @@ class Sesion:
         cfg["fin"] = fechas[-1]
         for f in fechas:
             cfg.setdefault("innovaciones", {})[f] = secrets.randbits(63)
-        if acciones[accion]:
+        if laboral:
+            if "barrio" not in cfg:
+                raise ValueError
+            personal.aplicar(cfg, accion, peticion["plan"], fechas)
+        elif acciones[accion]:
             cfg["cambios"].append(dict(acciones[accion], desde=fechas[0], hasta=fechas[-1]))
         datos = self.motor(cfg)[0]
         for k in self.columnas.keys() & self.datos.keys():
