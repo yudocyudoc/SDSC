@@ -11,6 +11,7 @@ from zlib import crc32
 import numpy as np
 
 from .local import Local
+from .aprendizaje import Equipo, tarea
 from . import mexico
 from .mecanismos import controles, recordar, semilla_dia
 
@@ -191,6 +192,10 @@ def simular(cfg, *, entorno=None):
         pagos.validar(financiero)
         afinidad = azar(s, -999, 65).random(n)
         R["movimientos"] = []
+    equipo = Equipo(cfg) if "aprendizaje" in cfg else None
+    if equipo:
+        R["practica"] = equipo.historial
+        R["tutorias"] = equipo.sesiones
     practica = {"caja": 0, "barra": 0}
     refuerzo = False
     num = 0
@@ -271,7 +276,7 @@ def simular(cfg, *, entorno=None):
         # --- operación por eventos ---
         turnos = turnos_del_dia(cfg, f, d)
         for x in turnos:
-            if x["persona"] == "__extra__":
+            if not equipo and x["persona"] == "__extra__":
                 puesto = x["puesto"]
                 x["ritmo"] *= 1 + cfg.get("demora_novato", .30) * .8 ** practica[puesto]
                 practica[puesto] += 1
@@ -280,6 +285,9 @@ def simular(cfg, *, entorno=None):
         refuerzo = refuerzo and mecanismos["refuerzo"]
         if local and refuerzo:
             turnos.append(dict(persona="apoyo", puesto="caja", ini=abre, fin=abre+3*3600, ritmo=1.0))
+        aprender = equipo if real else None
+        if aprender:
+            aprender.abrir(fs, turnos)
         V, Q, fila, cola = {}, [], deque(), deque()
         libres = {"caja": [], "barra": []}
         est_libres = min([c["numero"] for c in vigentes(cfg, f, "estaciones")][-1:], default=cfg["estaciones"])
@@ -301,6 +309,9 @@ def simular(cfg, *, entorno=None):
                 ev(max(x["ini"], r["inicio"]*3600), "cambia", (x, r["puesto"]))
                 if r["fin"]*3600 < x["fin"]:
                     ev(r["fin"]*3600, "cambia", (x, x["puesto"]))
+        if aprender:
+            for inicio, sesion in aprender.agenda:
+                ev(inicio, "formacion", sesion)
         for m in range(abre, cierra, 300):
             ev(m, "foto", m)
 
@@ -352,7 +363,11 @@ def simular(cfg, *, entorno=None):
                     continue
                 x = libres["caja"].pop(0)
                 V[i]["atiende"] = tt
-                ev(tt + 52 * (params["demora_caja"] if local else 1) * x["ritmo"] * svc[i, 0], "cobrado", (i, x))
+                dur = 52 * (params["demora_caja"] if local else 1) * x["ritmo"] * svc[i, 0]
+                if aprender:
+                    dur *= aprender.factor(x, "cobro")
+                    x["ocupado"] = tt + dur
+                ev(tt + dur, "cobrado", (i, x))
             while cola and libres["barra"]:
                 lote = [cola[0]]  # dos bebidas iguales seguidas se preparan juntas
                 if len(cola) > 1 and cola[1]["articulo"] == cola[0]["articulo"]:
@@ -367,6 +382,9 @@ def simular(cfg, *, entorno=None):
                 x = libres["barra"].pop(0)
                 est_libres -= pide
                 dur = sum((menu[b["articulo"]][1] or perfil["segundos_comida"]) * svc[b["persona"], 1 + j % 2] * (1 if j == 0 else .55) for j, b in enumerate(lote)) * x["ritmo"]
+                if aprender:
+                    dur *= aprender.factor(x, tarea(lote[0]["articulo"], bebidas))
+                    x["ocupado"] = tt + dur
                 for b in lote:
                     b.update(inicio=tt, barista=x["persona"])
                     if real and cfg.get("traza_visor"):
@@ -403,6 +421,8 @@ def simular(cfg, *, entorno=None):
                         local.terminar(z, tt, V[z])
             elif que == "cobrado":
                 i, x = z
+                if aprender and x["persona"] != "APP":
+                    aprender.practicar(x["persona"], "cobro", segundos=tt-V[i]["atiende"])
                 if financiero:
                     reserva = stock.copy(), consumo.copy(), ventas_pan.copy()
                 arts = cobrar(tt, i)
@@ -441,6 +461,9 @@ def simular(cfg, *, entorno=None):
                 est_libres += z
             elif que == "lista":
                 lote, x = z
+                if aprender:
+                    aprender.practicar(x["persona"], tarea(lote[0]["articulo"], bebidas),
+                                       len(lote), (tt-lote[0]["inicio"])/len(lote))
                 for b in lote:
                     b["lista"] = tt
                     if real:
@@ -454,6 +477,26 @@ def simular(cfg, *, entorno=None):
                             local.terminar(b["persona"], tt, v)
                 if x["activo"]:
                     libres[x["puesto"]].append(x)
+            elif que == "formacion":
+                tutor, alumno, registro = z
+                libre = max(tt, tutor.get("ocupado", 0), alumno.get("ocupado", 0))
+                hasta = libre + 60*registro["minutos"]
+                if hasta >= min(tutor["fin"], alumno["fin"]):
+                    continue
+                if libre > tt or any(x not in libres[x["puesto"]] for x in (tutor, alumno)):
+                    ev(libre + .001, "formacion", z)
+                    continue
+                for x in (tutor, alumno):
+                    libres[x["puesto"]].remove(x)
+                    x["activo"] = False
+                ev(hasta, "fin_formacion", z)
+            elif que == "fin_formacion":
+                tutor, alumno, registro = z
+                for x in (tutor, alumno):
+                    x["activo"] = True
+                    libres[x["puesto"]].append(x)
+                aprender.practicar(alumno["persona"], registro["tarea"], registro["minutos"])
+                registro["realizada"] = True
             elif que == "cambia":
                 trabajador, destino = z
                 origen = libres[trabajador["puesto"]]
@@ -483,6 +526,8 @@ def simular(cfg, *, entorno=None):
                 if local:
                     local.foto(fs, tt, esperando, len(cola))
             avanzar(tt)
+        if aprender:
+            aprender.cerrar()
         if local:
             if real:
                 R["salon"].extend(local.fotos)
