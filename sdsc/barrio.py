@@ -19,12 +19,14 @@ CARTA = {
 }
 FRESCOS = dict(pan_dulce_pza=28, cuernito_jamon_pza=14, chapata_pza=10, gelatina_yogurt_pza=9)
 COLUMNAS = {
+    "observacion": "fecha hora formados articulos_pendientes salidas",
     "banqueta": "fecha hora peatones",
     "muestra": "fecha hora integrantes pago_observado espera_min",
     "terminal": "fecha hora ticket_id importe",
     "entrevista": "pregunta respuesta calidad",
 }
 UNIDADES = {
+    "observacion":"Foto manual cada 5 min en grupos y artículos en cola. Salidas de grupos sin formarse o por abandono durante los 5 min siguientes. Conteos imperfectos.",
     "pos":"Línea de artículo registrada. Contar tickets distintos, incluye app.",
     "sensor":"Entradas de personas estimadas por 5 min, sin pedidos remotos. Fila en grupos.",
     "salon":"Mesas y plazas reservadas cada 5 min, no presencia física.",
@@ -95,7 +97,23 @@ def observar(p, R, T, azar, hora):
         if "agenda" not in p:
             return tabla=="banqueta" or p["desde"] <= segundo/3600 < p["hasta"]
         return any(a["tabla"] == tabla and a["inicio"] <= fecha <= a["fin"]
+                   and ("fechas" not in a or fecha in a["fechas"])
                    and a["desde"]*3600 <= segundo < a["hasta"]*3600 for a in p["agenda"])
+
+    if any(a["tabla"] == "observacion" for a in p.get("agenda", [])):
+        salidas = defaultdict(int)
+        for v in R["visitas"]:
+            if v["canal"] == "delivery" or v["resultado"] not in ("no_se_formo", "abandono"):
+                continue
+            t = v["llega"] + (60*v["espera_min"] if v["resultado"] == "abandono" else 0)
+            salidas[v["dia"], 300*int(t//300)] += 1
+        for f, t, fila, pendientes in R["fila"]:
+            if programado("observacion", f, t):
+                r = azar(f, 85 + int(t//300))
+                def contar(n):
+                    return int(r.binomial(n, 1-p["omision"]) + r.poisson(.02))
+                T["observacion"].append(dict(fecha=f, hora=hora(t), formados=contar(fila),
+                    articulos_pendientes=contar(pendientes), salidas=contar(salidas[f,t])))
 
     for x in R["calle"]:
         if not programado("banqueta", x["fecha"], x["segundo"]):

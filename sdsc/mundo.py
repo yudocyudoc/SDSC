@@ -126,6 +126,12 @@ def turnos_del_dia(cfg, fecha, d):
         for t in plan:
             if "clave" not in t or t["puesto"] in puestos:
                 t["clave"] = indispensable(t, plan)
+        for t in plan:
+            if c.get("respaldo") == t["persona"]:
+                t["clave"] = True
+            relevo = c.get("relevo", {})
+            if relevo.get("persona") == t["persona"]:
+                t["relevo"] = relevo
     revisar_plan(plan)
     salen, faltan = [], []
     for t in plan:
@@ -137,6 +143,8 @@ def turnos_del_dia(cfg, fecha, d):
         salen.append({"persona": "suplente" if falta else t["persona"], "puesto": t["puesto"],
                       "ini": t["inicio"] * 3600 + (0 if t["clave"] else tarde), "fin": t["fin"] * 3600,
                       "ritmo": 1.15 if falta else t.get("ritmo", 1.0)})
+        if "relevo" in t:
+            salen[-1]["relevo"] = t["relevo"]
     for t in faltan:  # si faltaron todos los de un puesto, alguien suple al primero
         if not any(x["puesto"] == t["puesto"] and x["ini"] < t["fin"] * 3600 and x["fin"] > t["inicio"] * 3600 for x in salen):
             salen.append({"persona": "suplente", "puesto": t["puesto"], "ini": t["inicio"] * 3600, "fin": t["fin"] * 3600, "ritmo": 1.15})
@@ -183,6 +191,7 @@ def simular(cfg, *, entorno=None):
         pagos.validar(financiero)
         afinidad = azar(s, -999, 65).random(n)
         R["movimientos"] = []
+    practica = {"caja": 0, "barra": 0}
     refuerzo = False
     num = 0
     for d in range(-CALENTAMIENTO, (fin - ini).days + 1):
@@ -261,6 +270,11 @@ def simular(cfg, *, entorno=None):
         calidad_hoy = min([c["nivel"] for c in vigentes(cfg, f, "calidad")], default=1.0)
         # --- operación por eventos ---
         turnos = turnos_del_dia(cfg, f, d)
+        for x in turnos:
+            if x["persona"] == "__extra__":
+                puesto = x["puesto"]
+                x["ritmo"] *= 1 + cfg.get("demora_novato", .30) * .8 ** practica[puesto]
+                practica[puesto] += 1
         if entorno is not None and real:
             entorno.abrir(fs, turnos)
         refuerzo = refuerzo and mecanismos["refuerzo"]
@@ -282,6 +296,11 @@ def simular(cfg, *, entorno=None):
             x["activo"] = False
             ev(x["ini"], "entra", x)
             ev(x["fin"], "sale", x)
+            if "relevo" in x:
+                r = x["relevo"]
+                ev(max(x["ini"], r["inicio"]*3600), "cambia", (x, r["puesto"]))
+                if r["fin"]*3600 < x["fin"]:
+                    ev(r["fin"]*3600, "cambia", (x, x["puesto"]))
         for m in range(abre, cierra, 300):
             ev(m, "foto", m)
 
@@ -417,7 +436,7 @@ def simular(cfg, *, entorno=None):
                 if local and V[i]["espera_min"] is not None:
                     local.terminar(i, tt, V[i])
                 if x["activo"]:
-                    libres["caja"].append(x)
+                    libres[x["puesto"]].append(x)
             elif que == "estacion":
                 est_libres += z
             elif que == "lista":
@@ -434,7 +453,17 @@ def simular(cfg, *, entorno=None):
                         if local:
                             local.terminar(b["persona"], tt, v)
                 if x["activo"]:
-                    libres["barra"].append(x)
+                    libres[x["puesto"]].append(x)
+            elif que == "cambia":
+                trabajador, destino = z
+                origen = libres[trabajador["puesto"]]
+                if trabajador in origen:
+                    origen.remove(trabajador)
+                    libres[destino].append(trabajador)
+                # Si está ocupado, se incorpora al destino al terminar la tarea.
+                trabajador.setdefault("tramos", []).append((trabajador.get("desde", trabajador["ini"]), tt, trabajador["puesto"]))
+                trabajador["desde"] = tt
+                trabajador["puesto"] = destino
             elif que == "entra":
                 z["activo"] = True
                 libres[z["puesto"]].append(z)
@@ -518,7 +547,10 @@ def simular(cfg, *, entorno=None):
                 v.pop("pend", None)
                 v["tipo_persona"] = TIPOS[t[v["persona"]]]
                 R["visitas"].append(v)
-            R["turnos"] += [(fs, x["persona"], x["puesto"], x["ini"], x["salio"]) for x in turnos]
+            for x in turnos:
+                ultimo = (x.get("desde", x["ini"]), x["salio"], x["puesto"])
+                R["turnos"].extend((fs, x["persona"], puesto, a, b)
+                                   for a, b, puesto in x.get("tramos", []) + [ultimo] if b > a)
             R["dias"].append({"fecha": fs, "festivo": festivo, "lluvia_mm": lluvia, "temp_max": temp, "precio": precio,
                               "recurrentes": int((np.sum(compras28, 0) >= 4).sum()),
                               "espera_recordada_min": float(mem[hab > .1].mean()), "habito_medio": float(hab.mean())})
