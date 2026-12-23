@@ -424,9 +424,9 @@ def simular(cfg, *, entorno=None):
                         local.terminar(z, tt, V[z])
             elif que == "cobrado":
                 i, x = z
+                if real and interfaz2 and x["persona"] != "APP":
+                    R["tiempos_v2"].append((fs, V[i]["atiende"], tt, "cobro", 1))
                 if aprender and x["persona"] != "APP":
-                    if interfaz2:
-                        R["tiempos_v2"].append((fs, V[i]["atiende"], tt, "cobro", 1))
                     aprender.practicar(x["persona"], "cobro", segundos=tt-V[i]["atiende"])
                 if financiero:
                     reserva = stock.copy(), consumo.copy(), ventas_pan.copy()
@@ -466,9 +466,9 @@ def simular(cfg, *, entorno=None):
                 est_libres += z
             elif que == "lista":
                 lote, x = z
+                if real and interfaz2:
+                    R["tiempos_v2"].append((fs, lote[0]["inicio"], tt, "preparacion", len(lote)))
                 if aprender:
-                    if interfaz2:
-                        R["tiempos_v2"].append((fs, lote[0]["inicio"], tt, "preparacion", len(lote)))
                     aprender.practicar(x["persona"], tarea(lote[0]["articulo"], bebidas),
                                        len(lote), (tt-lote[0]["inicio"])/len(lote))
                 for b in lote:

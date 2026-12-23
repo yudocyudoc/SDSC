@@ -2,6 +2,7 @@
 from collections import defaultdict
 from datetime import date
 from .aprendizaje import TAREAS
+from . import ensayo
 
 ACCIONES = ("capacitar", "sustituir")
 COLUMNAS = {
@@ -29,6 +30,9 @@ COSTOS = dict(pico=3, cronometro=2, movimientos_personal=1, capacitacion=1,
 def preparar(cfg):
     if "barrio" not in cfg:
         raise ValueError("Se necesita el perfil barrio")
+    if ensayo.activo(cfg):
+        ensayo.validar(cfg)
+        return
     cfg.setdefault("aprendizaje", {})
     cfg.setdefault("candidatos", [])
     cfg.setdefault("fichas", {})
@@ -45,6 +49,11 @@ def oferta(cfg, salida):
               "costo_observar_dia", "margen_ticket", "espera_extra_aceptable", "dias_en_juego")
     datos = cfg.get("negocio_declarado", {})
     salida.update(version=2, tareas=list(TAREAS), negocio={k: datos.get(k) for k in campos})
+    if ensayo.activo(cfg):
+        del salida["tareas"]
+        salida.update(perfil=ensayo.PERFIL, acciones=list(ensayo.ACCIONES),
+                      opciones=cfg["opciones_ensayo"], aprendizaje="por_turno_trabajado_y_puesto")
+        return
     salida["acciones"].extend(ACCIONES)
     salida["candidatos"] = [
         dict(codigo=f"C{i}", experiencia=c.get("declaracion"))
@@ -93,7 +102,7 @@ def aplicar(cfg, accion, plan, fechas):
 
 
 def registrar(cfg, r, tablas, azar, hora):
-    p = cfg["aprendizaje"]
+    p = cfg.get("aprendizaje", {})
     ids = {t["persona"]: codigo(cfg,t["persona"]) for t in cfg["turnos"]}
     mov = tablas["movimientos_personal"] = []
     for a in sorted(p.get("altas", []), key=lambda a:a["fecha"]):
@@ -103,10 +112,10 @@ def registrar(cfg, r, tablas, azar, hora):
             mov.extend(dict(fecha=a["fecha"], codigo=cod, evento=k) for k in ("baja","alta"))
     tablas["capacitacion"] = [dict(fecha=x["fecha"], tutor=ids.get(x["tutor"]),
         aprendiz=ids.get(x["aprendiz"]), tarea=x["tarea"], minutos=x["minutos"],
-        realizada=x["realizada"]) for x in r["tutorias"]]
+        realizada=x["realizada"]) for x in r.get("tutorias", [])]
     for k in ("competencias", "declaraciones"):
         tablas[k] = []
-    for plaza in dict.fromkeys(t["persona"] for t in cfg["turnos"]):
+    for plaza in ([] if ensayo.activo(cfg) else dict.fromkeys(t["persona"] for t in cfg["turnos"])):
         ficha = cfg["fichas"].get(titular(cfg, plaza, cfg["fin"]), {})
         tablas["declaraciones"].append(dict(codigo=ids[plaza], antiguedad=ficha.get("antiguedad"),
                                              experiencia=ficha.get("experiencia")))

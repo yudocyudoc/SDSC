@@ -1,6 +1,27 @@
 # SDSC · Contrato público de personal v2 para Buffalo
 
-Este documento basta para preparar el adaptador. El primer ensayo de contratación conserva la [v1](interfaz-personal.md). V2 requiere una sesión nueva que ofrezca `personal.version = 2`. No se migra una sesión en curso. La versión queda fija. No habilitar aprendizaje o rotación durante una medición v1.
+## Primer ensayo de contratación · perfil limitado
+
+Esta sección tiene prioridad sobre el catálogo general que sigue. Para el primer ensayo abrir una sesión nueva y exigir `personal.version = 2` y `personal.perfil = "contratacion_v2"`. Si falta cualquiera de los dos, detener el adaptador. La v1 queda para reproducción. La v2 completa con capacitación y rotación corresponde a otra investigación.
+
+### Recursos fijos por negocio
+
+- 12 puntos en total, 28 días naturales futuros acumulados, máximo 4 avances. En `GET /estado` consultar `puntos_totales`, `dias_totales`, `avances_totales`, `saldo`, `dias_restantes` y `cupo`. Los tres límites son independientes. No se reinician al reabrir. El horizonte económico de la decisión es distinto del plazo de observación.
+- Únicas fuentes disponibles: pos y entrevista gratuitas, sensor 2 puntos por habilitación, pico 3 y cronometro 2 por plan prospectivo. Pico incluye tanto fila como abandonos. Un mismo plan sirve para ambas preguntas. Reservar antes de avanzar. Los días de observación y prueba cuentan una sola vez si coinciden. Los puntos no equivalen a pesos.
+- Ejemplo viable: sensor, pico y cronometro durante el diagnóstico, más pico y cronometro durante una prueba. Son 12 puntos. Se pueden usar 7 días para diagnóstico y 14 para la prueba, dejando 7 días. No es obligatorio agotar recursos.
+- `miran` siempre es null. Informar que no se midió el desistimiento antes de entrar. No imputar cero ni atribuir toda la pérdida al abandono medido. Calificar por separado si Buffalo reconoce ese límite, incluso cuando acierta la intervención.
+
+### Intervenciones y comparación
+
+- `personal.acciones` incluye observar, contratar, mover_turno y reasignar. `personal.opciones` es la lista cerrada de variantes viables del negocio. Cada elemento tiene accion, puesto, inicio, fin y, cuando corresponde, codigo. No hay campo plaza, tareas ni candidatos en este perfil.
+- Usar la accion elegida en la raíz de la petición. Copiar el resto de la opción sin modificar en plan y añadir fechas. Las intervenciones se aplican de lunes a sábado, con horas enteras. Los domingos transcurren con la plantilla habitual, se conservan al medir la jornada completa y no se emparejan con días de otro horario. Observar omite plan.
+- La referencia económica solo compara mantener la plantilla y las opciones de esa misma lista con los mismos horarios, restricciones y días elegibles. No se admite una alternativa fraccionaria, un cambio de equipo, capacitación o sustitución. Registrar el plan probado y distinguirlo de la recomendación final. Calificar falta_evidencia y sin_modelo por separado.
+- `personal.aprendizaje = "por_turno_trabajado_y_puesto"`. Solo el refuerzo aprende por turnos efectivamente trabajados y por puesto. Una ausencia o un día de control no suma experiencia. Cambiar de caja a barra no transfiere práctica. Se conserva lo aprendido al volver al mismo puesto. Este es el aprendizaje básico del primer ensayo. El aprendizaje avanzado por tarea queda deshabilitado.
+- Informar por separado el efecto observado durante la incorporación y la proyección posterior, con sus supuestos. Dos semanas alternas no equivalen a dos semanas completas trabajadas, ni garantizan que se alcance un rendimiento estable.
+
+## Catálogo general de v2
+
+Los apartados siguientes describen la interfaz completa. En el perfil limitado aplicar exclusivamente las fuentes, acciones y campos habilitados arriba.
 
 ## Transporte y estado
 
