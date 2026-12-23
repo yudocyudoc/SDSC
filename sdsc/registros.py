@@ -51,7 +51,9 @@ def registrar(cfg, R):
             continue
         if r(f, 1).random() < .012:
             art = CONFUSION.get(art, art)
-            precio = precios[f][art]  # se cobró lo que se tecleó
+            # En el perfil financiero el error afecta al registro, no al cobro ya autorizado.
+            if "pagos" not in cfg:
+                precio = precios[f][art]
         pasa_tarjeta = socio is not None
         k = (tk, art, precio)
         if k in grupos:
@@ -141,6 +143,12 @@ def registrar(cfg, R):
             T["envios"].append(dict(fecha=f, ticket_id=tk, solicitud=hhmm(a,True),
                                     listo=hhmm(b,True), recibido=hhmm(c,True)))
         T["costos"] = [{k:x[k] for k in EXTRAS["costos"]} for x in R["gestion"]]
+    if "barrio" in cfg:
+        from .barrio import observar
+        observar(cfg["barrio"], R, T, r, hhmm)
+    if "pagos" in cfg:
+        from .pagos import observar
+        observar(cfg, R, T, perdidos, hhmm)
     return T
 
 

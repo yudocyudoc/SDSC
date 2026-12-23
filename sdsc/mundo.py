@@ -149,25 +149,56 @@ def simular(cfg, *, entorno=None):
     ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
     s, n, P = cfg["semilla"], cfg["personas"], poblacion(cfg)
     hab, mem, cal = P["habito"], P["memoria"], P["calidad"]
-    stock = {k: float(v[1]) for k, v in INSUMOS.items()} | {k: 0.0 for k in PAN}
+
+    from . import barrio, pagos
+    perfil = cfg.get("barrio")
+    menu, pan, insumos = MENU, PAN, INSUMOS
+    bebidas, comidas = BEBIDAS, COMIDAS
+    if perfil is not None:
+        if not perfil or "local" not in cfg:
+            raise ValueError("Barrio requiere local y parámetros")
+        menu, pan = barrio.CARTA, barrio.FRESCOS
+        bebidas, comidas = list(menu)[:7], list(menu)[7:]
+        insumos = {k:v for k,v in INSUMOS.items() if k not in ("te_pza","chocolate_g")}
+        barrio.validar(perfil, insumos)
+    stock = {k: float(v[1]) for k, v in insumos.items()} | {k: 0.0 for k in pan}
     en_camino, compras28 = [], deque(maxlen=28)
-    vendido_pan = {k: deque([v * 0.8] * 4, maxlen=4) for k, v in PAN.items()}
+    vendido_pan = {k: deque([v * 0.8] * 4, maxlen=4) for k, v in pan.items()}
     R = {k: [] for k in ("visitas", "lineas", "bebidas", "inventario", "turnos", "dias", "fila")}
     if cfg.get("perfil") not in (None, "cdmx-v1"):
         raise ValueError("perfil desconocido")
     mx = cfg.get("perfil") == "cdmx-v1"
-    carta = {a: v[0] for a, v in MENU.items()}
+    carta = {a: v[0] for a, v in menu.items()}
     if mx:
         carta.update(mexico.CARTA)
     ampliado = "local" in cfg
     if ampliado:
         R.update(salon=[], gestion=[], envios=[])
+    if perfil:
+        R["calle"] = []
+    financiero = cfg.get("pagos")
+    if "pagos" in cfg:
+        if not perfil or not financiero:
+            raise ValueError("Pagos requiere perfil barrio")
+        pagos.validar(financiero)
+        afinidad = azar(s, -999, 65).random(n)
+        R["movimientos"] = []
     refuerzo = False
     num = 0
     for d in range(-CALENTAMIENTO, (fin - ini).days + 1):
         f = ini + timedelta(days=d)
         fs, real, dow = f.isoformat(), d >= 0, f.weekday()
         s = semilla_dia(cfg, f)
+        if financiero:
+            condiciones = financiero.copy()
+            for regla in vigentes(cfg, f, "pagos"):
+                cambios = {k:v for k,v in regla.items() if k not in ("desde","hasta","tipo")}
+                if cambios.keys() - (set(pagos.TASAS) | {"sin_red"}):
+                    raise ValueError("Cambio de pagos desconocido")
+                condiciones.update(cambios)
+            pagos.validar(condiciones)
+            rng_pago, rng_cierre = azar(s,d,66), azar(s,d,67)
+            movimientos = []
         mecanismos = activos if real else inicial
         abre, cierra = horario(f)
         lluvia, temp = mexico.clima(azar(s, d, 1), f) if mx else clima(s, d, f)
@@ -178,16 +209,16 @@ def simular(cfg, *, entorno=None):
         for x in [x for x in en_camino if x[0] <= d]:
             entra[x[1]] += x[2]
             en_camino.remove(x)
-        for k, base in PAN.items():
+        for k, base in pan.items():
             entra[k] += round(1.12 * np.mean(vendido_pan[k])) + 3 if not festivo else base // 3
         for k, v in entra.items():
             stock[k] += v
         # --- quién decide venir ---
         precio = carta.copy()
         for c in vigentes(cfg, f, "precio"):
-            for a in c.get("articulos", list(MENU)):
+            for a in c.get("articulos", list(menu)):
                 precio[a] = int(round(precio[a] * c["factor"]))
-        rel = np.mean([precio[a] / carta[a] for a in BEBIDAS])
+        rel = np.mean([precio[a] / carta[a] for a in bebidas])
         u = P["ganas"] + 3.4 * hab - 1.1 * mem / P["paciencia"] + 2.0 * (cal - 1)
         u = u - 1.7 * P["sens_precio"] * (rel - 1) - 0.035 * min(lluvia, 20)
         t = P["tipo"]
@@ -201,7 +232,8 @@ def simular(cfg, *, entorno=None):
             r.random((n, 2)), r.random(n), r.lognormal(0, .25, n), r.random(n), r.lognormal(0, .28, (n, 4)))
         if "local" in cfg:
             u += np.log(cfg["local"]["demanda"])
-        viene = uno < 1 / (1 + np.exp(-u))
+        deseo = 1 / (1 + np.exp(-u))
+        viene = np.ones(n, dtype=bool) if perfil else uno < deseo
         for c in vigentes(cfg, f, "oficinas"):
             viene &= ~((t == 0) & (P["hibrido"] < c["fraccion"]))
         llega = (P["hora"] + hora) * 3600
@@ -212,7 +244,17 @@ def simular(cfg, *, entorno=None):
             for cambio in vigentes(cfg, f, "local"):
                 params.update({k:v for k,v in cambio.items() if k not in ("tipo","desde","hasta")})
             local = Local(params, azar(s,d,30), n, t, cierra)
-            if mx:
+            if perfil:
+                dia = perfil.copy()
+                for cambio in vigentes(cfg, f, "calle"):
+                    dia.update({k:cambio[k] for k in ("paso","captacion") if k in cambio})
+                    barrio.validar(dia, insumos)
+                viene, pasos = barrio.calle(dia, local, llega, viene, deseo, azar(s,d,41))
+                carta_rng = azar(s,d,42)
+                if real:
+                    R["calle"].extend(dict(fecha=fs, segundo=m, personas=int(pasos[m//900]))
+                                      for m in range(abre,cierra,900))
+            elif mx:
                 local.estancia = mexico.permanencias(azar(s, d, 31), n)
             inicio_lineas = len(R["lineas"])
         quien = np.flatnonzero(viene)
@@ -227,7 +269,7 @@ def simular(cfg, *, entorno=None):
         V, Q, fila, cola = {}, [], deque(), deque()
         libres = {"caja": [], "barra": []}
         est_libres = min([c["numero"] for c in vigentes(cfg, f, "estaciones")][-1:], default=cfg["estaciones"])
-        sec, consumo, ventas_pan = 0, dict.fromkeys(stock, 0.0), dict.fromkeys(PAN, 0)
+        sec, consumo, ventas_pan = 0, dict.fromkeys(stock, 0.0), dict.fromkeys(pan, 0)
 
         def ev(tt, que, dato):
             nonlocal sec
@@ -243,32 +285,42 @@ def simular(cfg, *, entorno=None):
         for m in range(abre, cierra, 300):
             ev(m, "foto", m)
 
-        def hay(a):
-            return all(stock[k] >= q for k, q in MENU[a][3].items())
+        def receta(a, i):
+            base = menu[a][3]
+            if perfil and a in bebidas and V[i]["canal"] != "salon":
+                return dict(base, vasos=1)
+            return base
+
+        def hay(a, i):
+            return all(stock[k] >= q for k, q in receta(a, i).items())
 
         def cobrar(tt, i):
             """Elige artículos según lo disponible. Devuelve las líneas o [] si no halló lo que quería."""
-            b = BEBIDAS[min(int(np.searchsorted(P["gusto"][i], gusto[i])), 6)]
-            if not hay(b):
-                b = next((x for x in ("americano", "te") if hay(x)), None) if pide2[i] < .5 else None
-            out = [b] if b else []
-            if b and pide2[i] > .86 and hay(b):
-                out.append(b)
-            if come[i, 0] < P["come"][i] * .9:
-                c = COMIDAS[0 if come[i, 1] < .45 else 1 if come[i, 1] < .8 else 2]
-                if hay(c):
-                    out.append(c)
-            if local and b:
-                out.extend([b] * (V[i]["grupo"]-1))
+            b = bebidas[min(int(np.searchsorted(P["gusto"][i], gusto[i])), 6)]
+            if perfil:
+                out = barrio.pedido(V[i]["grupo"], b, come[i,0] < P["come"][i]*.9,
+                                   come[i,1], comidas, bebidas, perfil, carta_rng)
+            else:
+                if not hay(b, i):
+                    b = next((x for x in ("americano", "te") if hay(x, i)), None) if pide2[i] < .5 else None
+                out = [b] if b else []
+                if b and pide2[i] > .86 and hay(b, i):
+                    out.append(b)
+                if come[i, 0] < P["come"][i] * .9:
+                    c = comidas[0 if come[i, 1] < .45 else 1 if come[i, 1] < .8 else 2]
+                    if hay(c, i):
+                        out.append(c)
+                if local and b:
+                    out.extend([b] * (V[i]["grupo"]-1))
             hechos = []
             for a in out:
-                if not hay(a):
+                if not hay(a, i):
                     continue
-                for k, q in MENU[a][3].items():
+                for k, q in receta(a, i).items():
                     usa = min(stock[k], q * (svc[i, 3] ** .3 * 1.05 if k.endswith(("_g", "_ml")) else 1))
                     stock[k] -= usa
                     consumo[k] += usa
-                    if k in PAN:
+                    if k in pan:
                         ventas_pan[k] += 1
                 hechos.append(a)
             return hechos
@@ -286,18 +338,20 @@ def simular(cfg, *, entorno=None):
                 lote = [cola[0]]  # dos bebidas iguales seguidas se preparan juntas
                 if len(cola) > 1 and cola[1]["articulo"] == cola[0]["articulo"]:
                     lote.append(cola[1])
-                pide = sum(MENU[b["articulo"]][2] for b in lote)
+                pide = sum(menu[b["articulo"]][2] for b in lote)
                 if pide > est_libres:
                     if est_libres < 1 or len(lote) == 1:
                         break
-                    lote, pide = lote[:1], MENU[lote[0]["articulo"]][2]
+                    lote, pide = lote[:1], menu[lote[0]["articulo"]][2]
                 for _ in lote:
                     cola.popleft()
                 x = libres["barra"].pop(0)
                 est_libres -= pide
-                dur = sum(MENU[b["articulo"]][1] * svc[b["persona"], 1 + j % 2] * (1 if j == 0 else .55) for j, b in enumerate(lote)) * x["ritmo"]
+                dur = sum((menu[b["articulo"]][1] or perfil["segundos_comida"]) * svc[b["persona"], 1 + j % 2] * (1 if j == 0 else .55) for j, b in enumerate(lote)) * x["ritmo"]
                 for b in lote:
                     b.update(inicio=tt, barista=x["persona"])
+                    if real and cfg.get("traza_visor"):
+                        V[b["persona"]].setdefault("inicio_barra", tt)
                 if pide:
                     ev(tt + min(ESTACION_S, dur), "estacion", pide)
                 ev(tt + dur, "lista", (lote, x))
@@ -330,21 +384,36 @@ def simular(cfg, *, entorno=None):
                         local.terminar(z, tt, V[z])
             elif que == "cobrado":
                 i, x = z
+                if financiero:
+                    reserva = stock.copy(), consumo.copy(), ventas_pan.copy()
                 arts = cobrar(tt, i)
+                medio = "app" if x["persona"]=="APP" else "tarjeta" if paga[i]<.68 else "efectivo"
+                if financiero and arts:
+                    intentos, medio = pagos.intentar(condiciones, rng_pago, V[i], tt,
+                        sum(precio[a] for a in arts)*100, afinidad[i])
+                    movimientos.extend(intentos)
+                    if medio is None:
+                        stock, consumo, ventas_pan = reserva
+                        arts = []
                 if arts:
                     num += 1
                     tk = f"T{num:06d}"
+                    if financiero:
+                        for intento in intentos:
+                            intento["ticket_id"] = tk
+                    if real and cfg.get("traza_visor") and financiero:
+                        V[i]["cafe_g"] = consumo["cafe_g"] - reserva[1]["cafe_g"]
                     V[i].update(resultado="compro", ticket=tk, paga=tt, pend=0)
                     for a in arts:
                         if real:
-                            R["lineas"].append((fs, tk, tt, a, precio[a], "app" if x["persona"] == "APP" else "tarjeta" if paga[i] < .68 else "efectivo", i if P["socio"][i] else None, x["persona"]))
-                        if a in BEBIDAS:
+                            R["lineas"].append((fs, tk, tt, a, precio[a], medio, i if P["socio"][i] else None, x["persona"]))
+                        if a in bebidas or (perfil and perfil["segundos_comida"]):
                             V[i]["pend"] += 1
                             cola.append({"dia": fs, "ticket": tk, "articulo": a, "persona": i, "emite": tt})
                     if not V[i]["pend"]:
                         V[i].update(entrega=tt, espera_min=(tt - V[i]["llega"]) / 60)
                 else:
-                    V[i].update(resultado="sin_producto", espera_min=(tt - V[i]["llega"]) / 60)
+                    V[i].update(resultado="cancelado" if medio is None else "sin_producto", espera_min=(tt - V[i]["llega"]) / 60)
                 if local and V[i]["espera_min"] is not None:
                     local.terminar(i, tt, V[i])
                 if x["activo"]:
@@ -356,7 +425,8 @@ def simular(cfg, *, entorno=None):
                 for b in lote:
                     b["lista"] = tt
                     if real:
-                        R["bebidas"].append(b)
+                        if b["articulo"] in bebidas:
+                            R["bebidas"].append(b)
                     v = V[b["persona"]]
                     v["pend"] -= 1
                     if not v["pend"]:
@@ -418,14 +488,14 @@ def simular(cfg, *, entorno=None):
         merma = dict.fromkeys(stock, 0.0)
         rm = azar(s, d, 4)
         for k in stock:
-            if k in PAN:
+            if k in pan:
                 merma[k] = stock[k]
                 vendido_pan[k].append(max(5, ventas_pan[k]))
             elif k in ("leche_ml", "avena_ml", "cafe_g"):
                 merma[k] = stock[k] * float(rm.beta(1.2, 60))
             stock[k] -= merma[k]
-            if k in INSUMOS:
-                punto, meta, plazo = INSUMOS[k]
+            if k in insumos:
+                punto, meta, plazo = insumos[k]
                 falla = [c for c in vigentes(cfg, f, "proveedor") if c["insumo"] == k]
                 if stock[k] + sum(x[2] for x in en_camino if x[1] == k) < punto:
                     pide = meta - stock[k]
@@ -435,6 +505,15 @@ def simular(cfg, *, entorno=None):
             if real:
                 R["inventario"].append((fs, k, apertura[k], entra[k], consumo[k], merma[k], stock[k]))
         if real:
+            if perfil:
+                barrio.costear(R["gestion"][-1], perfil, R["inventario"][-len(stock):],
+                               R["lineas"][inicio_lineas:])
+            if financiero:
+                g = R["gestion"][-1]
+                g["abono_app_centavos"] = round(100*(g["ventas_app"]-g["gastos_app"]+
+                                                     len(local.envios)*params["empaque"]))
+                pagos.cerrar(condiciones, rng_cierre, g, movimientos, V.values())
+                R["movimientos"].extend(movimientos)
             for v in V.values():
                 v.pop("pend", None)
                 v["tipo_persona"] = TIPOS[t[v["persona"]]]

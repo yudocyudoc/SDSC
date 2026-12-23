@@ -1,0 +1,135 @@
+{
+  "semilla": 20270104,
+  "universo_grupos": 20508,
+  "conversion_pct": 90.44,
+  "muestras": [
+    {
+      "desde": 8,
+      "hasta": 10,
+      "dias": 3,
+      "grupos": 87,
+      "conversion_pct": 90.8,
+      "diferencia_pp": 0.37
+    },
+    {
+      "desde": 8,
+      "hasta": 10,
+      "dias": 7,
+      "grupos": 165,
+      "conversion_pct": 86.06,
+      "diferencia_pp": -4.38
+    },
+    {
+      "desde": 8,
+      "hasta": 10,
+      "dias": 28,
+      "grupos": 683,
+      "conversion_pct": 80.97,
+      "diferencia_pp": -9.47
+    },
+    {
+      "desde": 8,
+      "hasta": 10,
+      "dias": 182,
+      "grupos": 4141,
+      "conversion_pct": 81.77,
+      "diferencia_pp": -8.67
+    },
+    {
+      "desde": 12,
+      "hasta": 14,
+      "dias": 3,
+      "grupos": 19,
+      "conversion_pct": 100,
+      "diferencia_pp": 9.56
+    },
+    {
+      "desde": 12,
+      "hasta": 14,
+      "dias": 7,
+      "grupos": 48,
+      "conversion_pct": 93.75,
+      "diferencia_pp": 3.31
+    },
+    {
+      "desde": 12,
+      "hasta": 14,
+      "dias": 28,
+      "grupos": 210,
+      "conversion_pct": 96.19,
+      "diferencia_pp": 5.75
+    },
+    {
+      "desde": 12,
+      "hasta": 14,
+      "dias": 182,
+      "grupos": 1475,
+      "conversion_pct": 96.75,
+      "diferencia_pp": 6.31
+    },
+    {
+      "desde": 17,
+      "hasta": 19,
+      "dias": 3,
+      "grupos": 37,
+      "conversion_pct": 94.59,
+      "diferencia_pp": 4.16
+    },
+    {
+      "desde": 17,
+      "hasta": 19,
+      "dias": 7,
+      "grupos": 74,
+      "conversion_pct": 93.24,
+      "diferencia_pp": 2.81
+    },
+    {
+      "desde": 17,
+      "hasta": 19,
+      "dias": 28,
+      "grupos": 354,
+      "conversion_pct": 88.7,
+      "diferencia_pp": -1.74
+    },
+    {
+      "desde": 17,
+      "hasta": 19,
+      "dias": 182,
+      "grupos": 2399,
+      "conversion_pct": 88.91,
+      "diferencia_pp": -1.53
+    },
+    {
+      "desde": 7,
+      "hasta": 20,
+      "dias": 3,
+      "grupos": 233,
+      "conversion_pct": 93.56,
+      "diferencia_pp": 3.12
+    },
+    {
+      "desde": 7,
+      "hasta": 20,
+      "dias": 7,
+      "grupos": 490,
+      "conversion_pct": 91.22,
+      "diferencia_pp": 0.79
+    },
+    {
+      "desde": 7,
+      "hasta": 20,
+      "dias": 28,
+      "grupos": 2122,
+      "conversion_pct": 90.76,
+      "diferencia_pp": 0.33
+    },
+    {
+      "desde": 7,
+      "hasta": 20,
+      "dias": 182,
+      "grupos": 13371,
+      "conversion_pct": 90.31,
+      "diferencia_pp": -0.12
+    }
+  ]
+}

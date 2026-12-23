@@ -30,7 +30,7 @@ El custodio crea una sola Sesion por base privada, con un proceso exclusivo. El 
 | GET /datos/{tabla} | Historial autorizado, sin consultas de otros casos |
 | POST /experimento | Avanza de 1 a 28 días desde el día siguiente al último observado |
 
-Se inicia con seis puntos y dos avances. Las mediciones se habilitan una sola vez por sesión y cubren también los nuevos días. Se excluyen costos, conteos clasificados, turnos, identidad de trabajadores y códigos secuenciales. La medición de salón todavía supone observación perfecta.
+Se inicia con seis puntos y dos avances. Los archivos preexistentes se habilitan una vez y cubren los nuevos días. Se supone que el sensor de entrada y las reservas de salón ya se registraban. En Barrio también hay terminal histórica por dos puntos y entrevista sin costo. Se excluyen costos, conteos clasificados, turnos, identidad de trabajadores y códigos secuenciales. La medición de salón todavía supone observación perfecta.
 
 Ejemplo de avance
 
@@ -39,3 +39,21 @@ Ejemplo de avance
 ```
 
 Se puede elegir observar, caja_rapida (factor 0.7), estacion_extra (+1) o descuento (10 %). Cada acción vence al terminar su periodo. No se admiten fechas ni semillas del cliente. Un avance consume cupo incluso si solo se observa. Se sortean innovaciones por día futuro, manteniendo la población y el pasado. No hay ramas alternativas ni retroceso. SQLite conserva la trayectoria, decisiones y presupuesto. Proteger también las copias de seguridad. Los costos son supuestos de diseño, no pesos mexicanos.
+
+## Trabajo de campo
+
+En Barrio, GET /estado indica las fuentes prospectivas y la agenda. POST /medir/banqueta (dos puntos por plan) o POST /medir/muestra (tres) requiere un cuerpo JSON. Por ejemplo, para siete días consecutivos de mediodía a dos de la tarde:
+
+```json
+{"dias":7,"desde":12,"hasta":14}
+```
+
+Empieza mañana respecto al cierre actual. Se aceptan entre 1 y 28 días naturales y horas enteras de 7 a 20, inicio incluido y fin excluido. Sólo se observa mientras esté abierto. Los domingos abre de 8 a 15. No se cobran solicitudes inválidas, ventanas totalmente cerradas, solapamientos en una misma fuente ni duplicados exactos. Un duplicado devuelve el estado sin modificarlo. La tarifa fija por plan no mide horas de trabajo.
+
+La reserva no avanza el reloj. La primera consulta GET /datos/muestra devuelve una lista vacía hasta que se ejecute POST /experimento con un avance, por ejemplo:
+
+```json
+{"dias":7,"accion":"observar","prediccion":"La proporción de grupos que pagan será mayor al mediodía"}
+```
+
+Un avance parcial entrega sólo lo transcurrido. La ventana termina aunque se siga avanzando. En la muestra se sigue a los grupos que llegaron dentro de la ventana hasta su desenlace. Varias franjas disjuntas pueden cubrir el mismo periodo si hay saldo. La agenda persiste al reiniciar. Las bases antiguas de Barrio sin agenda deben conservarse aparte y comenzar una sesión nueva. Los CSV locales del evaluador no son una fuente accesible para el investigador.
