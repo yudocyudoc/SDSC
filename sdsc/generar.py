@@ -38,6 +38,8 @@ def escribir(cfg, raiz="."):
         (datos / f"{k}.csv").write_bytes(_csv(T[k], cols))
     if R.get("operacion"):
         (verdad/"operacion.csv").write_bytes(_csv(R["operacion"],list(R["operacion"][0])))
+    if R.get("incidentes"):
+        (verdad/"incidentes.csv").write_bytes(_csv(R["incidentes"],["fecha","segundo","minutos","que"]))
     if "calle" in R:
         (verdad/"calle.csv").write_bytes(_csv(R["calle"], ["fecha","segundo","personas"]))
         (datos/"unidades.json").write_text(json.dumps(unidades,ensure_ascii=False,indent=2),encoding="utf-8")

@@ -12,7 +12,7 @@ import numpy as np
 
 from .local import Local
 from .aprendizaje import Equipo, tarea
-from . import mexico, urbano
+from . import mexico, urbano, variacion
 from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
@@ -48,6 +48,8 @@ class CambioInvalido(ValueError):
 
 
 def azar(semilla, dia, uso):
+    if isinstance(semilla, variacion.Semillas):
+        semilla = semilla.para(dia, uso)
     return np.random.default_rng([semilla, dia + 1000, uso])
 
 
@@ -122,27 +124,39 @@ def turnos_del_dia(cfg, fecha, d):
     indispensables a sus compañeros de puesto.
     """
     dom = fecha.weekday() == 6
-    plan = [dict(t) for t in cfg["turnos"] if dom == t.get("domingo", False)]
-    for t in plan:
-        t["clave"] = indispensable(t, plan)
-    for c in vigentes(cfg, fecha, "plantilla"):
-        puestos = {t["puesto"] for t in plan if t["persona"] in c.get("quitar", [])}
-        plan = [t for t in plan if t["persona"] not in c.get("quitar", [])]
-        plan += [dict(t) for t in c.get("agregar", []) if dom == t.get("domingo", False)]
+    vive = cfg.get("variacion", {}).get("equipo")
+
+    def planificar(dom):
+        plan = [dict(t) for t in cfg["turnos"] if dom == t.get("domingo", False)]
         for t in plan:
-            if "clave" not in t or t["puesto"] in puestos:
-                t["clave"] = indispensable(t, plan)
-        for t in plan:
-            if c.get("respaldo") == t["persona"]:
-                t["clave"] = True
-            relevo = c.get("relevo", {})
-            if relevo.get("persona") == t["persona"]:
-                t["relevo"] = relevo
+            t["clave"] = indispensable(t, plan)
+        for c in vigentes(cfg, fecha, "plantilla"):
+            puestos = {t["puesto"] for t in plan if t["persona"] in c.get("quitar", [])}
+            plan = [t for t in plan if t["persona"] not in c.get("quitar", [])]
+            plan += [dict(t) for t in c.get("agregar", []) if dom == t.get("domingo", False)]
+            for t in plan:
+                if "clave" not in t or t["puesto"] in puestos:
+                    t["clave"] = indispensable(t, plan)
+            for t in plan:
+                if c.get("respaldo") == t["persona"]:
+                    t["clave"] = True
+                relevo = c.get("relevo", {})
+                if relevo.get("persona") == t["persona"]:
+                    t["relevo"] = relevo
+        return plan
+
+    plan = planificar(dom)
+    if vive and vive["descanso_semanal"] and not dom:
+        # Primero cambia la plantilla titular; sólo después se cubren sus descansos.
+        # Así, quitar un turno también quita el relevo que habría cubierto ese turno.
+        plan = variacion.descansar(plan, planificar(True), fecha)
     revisar_plan(plan)
     salen, faltan = [], []
     for t in plan:
-        r = np.random.default_rng([semilla_dia(cfg, fecha), d + 1000, 3, crc32(t["persona"].encode())])
+        base = semilla_dia(cfg, fecha)
+        r = np.random.default_rng([base.para(d, 3) if isinstance(base, variacion.Semillas) else base, d + 1000, 3, crc32(t["persona"].encode())])
         falta, tarde = r.random() < 0.025, max(0, r.normal(1, 4)) * 60
+        falta = falta or bool(vive and variacion.enfermo(vive, base, d, t["persona"], azar))
         if falta and not t["clave"]:
             faltan.append(t)
             continue
@@ -169,7 +183,12 @@ def simular(cfg, *, entorno=None):
     ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
     urban = cfg.get("urbano")
     clima_urbano = urbano.validar(cfg, CALENTAMIENTO) if urban else None
-    s, n, P = cfg["semilla"], cfg["personas"], poblacion(cfg)
+    base = variacion.Semillas(cfg["semilla"], cfg["semillas"]) if "semillas" in cfg else cfg["semilla"]
+    s, n, P = base, cfg["personas"], poblacion(dict(cfg, semilla=base))
+    varia = cfg.get("variacion", {})
+    variacion.validar(varia)
+    animo, vive = variacion.Dias(varia), varia.get("equipo")
+    P["id"] = np.arange(n)
     hab, mem, cal = P["habito"], P["memoria"], P["calidad"]
 
     from . import barrio, pagos, operacion
@@ -194,6 +213,8 @@ def simular(cfg, *, entorno=None):
     en_camino, compras28 = [], deque(maxlen=28)
     vendido_pan = {k: deque([v * 0.8] * 4, maxlen=4) for k, v in pan.items()}
     R = {k: [] for k in ("visitas", "lineas", "bebidas", "inventario", "turnos", "dias", "fila")}
+    if varia:
+        R["incidentes"] = []
     if cfg.get("perfil") not in (None, "cdmx-v1"):
         raise ValueError("perfil desconocido")
     mx = cfg.get("perfil") == "cdmx-v1"
@@ -221,10 +242,19 @@ def simular(cfg, *, entorno=None):
     practica = {"caja": 0, "barra": 0}
     refuerzo = False
     num = 0
+    ajuste = variacion.AjusteLote(varia["lote"]) if deuda and "lote" in varia else None
+    generacion = 0
     for d in range(-CALENTAMIENTO, (fin - ini).days + 1):
         f = ini + timedelta(days=d)
         fs, real, dow = f.isoformat(), d >= 0, f.weekday()
         s = semilla_dia(cfg, f)
+        if "clientes" in varia and f.day == 1:
+            generacion += 1
+            se_van = np.flatnonzero(azar(s, d, 83).random(n) < varia["clientes"]["rotacion_mes"])
+            nuevos = poblacion(dict(cfg, semilla=int(azar(s, d, 83).integers(2**31))))
+            variacion.mudar(P, nuevos, se_van, generacion, n, compras28)
+            if financiero:
+                afinidad[se_van] = azar(s, d, 87).random(n)[se_van]
         if financiero:
             condiciones = financiero.copy()
             for regla in vigentes(cfg, f, "pagos"):
@@ -245,6 +275,7 @@ def simular(cfg, *, entorno=None):
             for cambio in vigentes(cfg,f,"operacion"):
                 for k in op:
                     if k in cambio: op[k].update(cambio[k])
+            if ajuste: ajuste.aplicar(op["lote"], d, dow == 0)
             operacion.validar(op)
             cafe = operacion.Lote(op["lote"])
             deuda.abrir(op["tareas"])
@@ -287,11 +318,14 @@ def simular(cfg, *, entorno=None):
             r.random((n, 2)), r.random(n), r.lognormal(0, .25, n), r.random(n), r.lognormal(0, .28, (n, 4)))
         if "local" in cfg:
             u += np.log(cfg["local"]["demanda"])
+        llega = (P["hora"] + hora) * 3600
+        if varia:
+            extra, llega = animo.efecto(azar, s, d, f, llega, abre, cierra)
+            u = u + extra
         deseo = 1 / (1 + np.exp(-u))
         viene = np.ones(n, dtype=bool) if perfil else uno < deseo
         for c in vigentes(cfg, f, "oficinas"):
             viene &= ~((t == 0) & (P["hibrido"] < c["fraccion"]))
-        llega = (P["hora"] + hora) * 3600
         viene &= (llega >= abre) & (llega < cierra - 300)
         local = None
         if ampliado:
@@ -321,6 +355,8 @@ def simular(cfg, *, entorno=None):
                 puesto = x["puesto"]
                 x["ritmo"] *= 1 + cfg.get("demora_novato", .30) * .8 ** practica[puesto]
                 practica[puesto] += 1
+            if vive:
+                x["ritmo"] *= variacion.ritmo_del_dia(vive, s, d, x["persona"], azar)
         if entorno is not None and real:
             entorno.abrir(fs, turnos)
         refuerzo = refuerzo and mecanismos["refuerzo"]
@@ -355,6 +391,16 @@ def simular(cfg, *, entorno=None):
                 ev(inicio, "formacion", sesion)
         for m in range(abre, cierra, 300):
             ev(m, "foto", m)
+        if vive:
+            for m, x in variacion.pausas(vive, turnos):
+                x["pausa"] = 60 * vive["pausa_min"]
+                ev(m, "pausa", x)
+        if "fallas" in varia:
+            for m, dura in variacion.fallas(varia["fallas"], azar, s, d, abre, cierra):
+                ev(m, "falla", None)
+                ev(m + dura, "estacion", 1)
+                if real: R["incidentes"].append(dict(fecha=fs, segundo=round(m), minutos=round(dura/60, 1), que="estacion"))
+        repite = azar(s, d, 86).random(n) if "rehacer" in varia else None
 
         def receta(a, i):
             base = menu[a][3]
@@ -416,8 +462,22 @@ def simular(cfg, *, entorno=None):
                         x["ocupado"]=tt+dur
                         ev(tt+dur,"fin_auxiliar",x)
 
+        def interrumpir(tt):
+            # A solas, la pausa termina en cuanto alguien espera. Lo que faltó de descanso queda pendiente.
+            for puesto, espera in (("caja", fila), ("barra", cola)):
+                if espera and not any(x["activo"] and x["puesto"] == puesto for x in turnos):
+                    for x in turnos:
+                        if x["puesto"] == puesto and x.get("regresa", 0) > tt and "salio" not in x:
+                            falta = x["regresa"] - tt
+                            x["pausa"] += falta
+                            x["descansado"] -= falta
+                            x["regresa"] = tt
+                            ev(tt, "fin_pausa", x)
+                            break
+
         def avanzar(tt):
             nonlocal est_libres, num
+            if vive: interrumpir(tt)
             trabajo_auxiliar(tt, True)
             while fila and libres["caja"]:
                 i = fila.popleft()
@@ -428,6 +488,8 @@ def simular(cfg, *, entorno=None):
                 dur = 52 * (params["demora_caja"] if local else 1) * x["ritmo"] * svc[i, 0]
                 if op and V[i].get("orientado"):
                     dur=max(10,dur-op["orientacion"]["ahorro_s"])
+                if vive:
+                    dur = variacion.esfuerzo(vive, x, tt, len(fila), dur)
                 if aprender:
                     dur *= aprender.factor(x, "cobro")
                     x["ocupado"] = tt + dur
@@ -446,6 +508,8 @@ def simular(cfg, *, entorno=None):
                 x = libres["barra"].pop(0)
                 est_libres -= pide
                 dur = sum((menu[b["articulo"]][1] or perfil["segundos_comida"]) * svc[b["persona"], 1 + j % 2] * (1 if j == 0 else .55) for j, b in enumerate(lote)) * x["ritmo"]
+                if vive:
+                    dur = variacion.esfuerzo(vive, x, tt, len(cola), dur)
                 if aprender:
                     dur *= aprender.factor(x, tarea(lote[0]["articulo"], bebidas))
                     x["ocupado"] = tt + dur
@@ -540,7 +604,7 @@ def simular(cfg, *, entorno=None):
                     V[i].update(resultado="compro", ticket=tk, paga=tt, pend=0)
                     for a in arts:
                         if real:
-                            R["lineas"].append((fs, tk, tt, a, precio[a], medio, i if P["socio"][i] else None, x["persona"]))
+                            R["lineas"].append((fs, tk, tt, a, precio[a], medio, int(P["id"][i]) if P["socio"][i] else None, x["persona"]))
                         if a == "cafe_del_dia":
                             cafe.vender(tt)
                             V[i]["pend"]+=1
@@ -572,11 +636,45 @@ def simular(cfg, *, entorno=None):
                 cafe.listo(tt)
             elif que == "estacion":
                 est_libres += z
+            elif que == "falla":
+                est_libres -= 1
+            elif que == "pausa":
+                # Con compañía se va completo; a solas, sólo si no hay nadie esperando y por ratos de diez minutos.
+                solo = not any(o["activo"] and o is not z and o["puesto"] == z["puesto"] for o in turnos)
+                if z["activo"] and tt < z["fin"] - 1800 and z["pausa"] > 0:
+                    if z not in libres[z["puesto"]] or (solo and (fila or cola)):
+                        ev(tt + 60, "pausa", z)
+                    else:
+                        dura = min(z["pausa"], 600) if solo else z["pausa"]
+                        libres[z["puesto"]].remove(z)
+                        z["activo"], z["pausa"] = False, z["pausa"] - dura
+                        z["carga"] = 0.
+                        z["descansado"] = z.get("descansado", 0) + dura
+                        z["regresa"] = tt + dura
+                        ev(tt + dura, "fin_pausa", z)
+            elif que == "fin_pausa":
+                # Si la pausa se interrumpió, su final programado ya no cuenta.
+                if "salio" not in z and not z["activo"] and tt >= z["regresa"]:
+                    z["activo"] = True
+                    libres[z["puesto"]].append(z)
+                    if z["pausa"] > 0:
+                        ev(tt + 300, "pausa", z)
             elif que == "lista":
                 lote, x = z
                 if aprender and lote[0]["articulo"] != "cafe_del_dia":
                     aprender.practicar(x["persona"], tarea(lote[0]["articulo"], bebidas),
                                        len(lote), (tt-lote[0]["inicio"])/len(lote))
+                if repite is not None:
+                    for b in list(lote):
+                        if b["articulo"] in bebidas and repite[b["persona"]] < varia["rehacer"]["prob"] and not V[b["persona"]].get("rehecha") and hay(b["articulo"], b["persona"]):
+                            V[b["persona"]]["rehecha"] = True
+                            for k, q in receta(b["articulo"], b["persona"]).items():
+                                usa = min(stock[k], q)
+                                stock[k] -= usa
+                                consumo[k] += usa
+                            lote.remove(b)
+                            cola.appendleft({k: b[k] for k in ("dia", "ticket", "articulo", "persona", "emite")})
+                            if real: R["incidentes"].append(dict(fecha=fs, segundo=round(tt), minutos=0, que="bebida rehecha"))
                 for b in lote:
                     b["lista"] = tt
                     if real:
@@ -649,6 +747,9 @@ def simular(cfg, *, entorno=None):
             # Solo información pasada. El apoyo llega en la apertura siguiente.
             pico = max(x["fila"] for x in local.fotos[:36])
             refuerzo = params["adaptar"] and pico >= params["umbral_fila"]
+        if varia and any(not v["resultado"] or v["espera_min"] is None or
+                         (v["resultado"] == "compro" and v["entrega"] is None) for v in V.values()):
+            raise CambioInvalido(f"{fs}: quedan visitas sin desenlace; el escenario no admite cierre sin cobertura operativa")
         if op:
             # Sólo comparaciones observables entre compras presenciales; no se presume FIFO en barra.
             presenciales=[v for v in V.values() if v["resultado"]=="compro" and v["canal"]!="delivery"]
@@ -687,6 +788,7 @@ def simular(cfg, *, entorno=None):
             cafe.cierre()
             deuda.comprobar()
             merma_lote=cafe.merma*op["lote"]["gramos_taza"]
+            if ajuste and cafe.producidas: ajuste.h.append((cafe.producidas, cafe.merma))
             consumo["cafe_g"]-=merma_lote
             if real:
                 R["operacion"].append(dict(fecha=fs,tazas_preparadas=cafe.producidas,tazas_vendidas=cafe.vendidas,tazas_merma=cafe.merma,segundos_preparar=cafe.trabajo_s,segundos_servir=servicio_lote_s,orientados=orientados,segundos_orientar=orientacion_s,adelantamientos=sum(v["adelantamientos"] for v in V.values()),**{f"{k}_{campo}_s":v for campo,datos in (("inicio",deuda.inicial),("entrada",deuda.entrada),("hecha",deuda.hecha),("pendiente",deuda.pendiente)) for k,v in datos.items()}))
@@ -725,6 +827,9 @@ def simular(cfg, *, entorno=None):
                 R["movimientos"].extend(movimientos)
             for v in V.values():
                 v.pop("pend", None)
+                v.pop("rehecha", None)
+                if varia:
+                    v["cliente"] = int(P["id"][v["persona"]])
                 v["tipo_persona"] = TIPOS[t[v["persona"]]]
                 R["visitas"].append(v)
             for x in turnos:
@@ -734,4 +839,6 @@ def simular(cfg, *, entorno=None):
             R["dias"].append({"fecha": fs, "festivo": festivo, "lluvia_mm": lluvia, "temp_max": temp, "precio": {k:v for k,v in precio.items() if k!="cafe_del_dia" or op["lote"]["activo"]},
                               "recurrentes": int((np.sum(compras28, 0) >= 4).sum()),
                               "espera_recordada_min": float(mem[hab > .1].mean()), "habito_medio": float(hab.mean())})
+            if vive:
+                R["incidentes"].extend(dict(fecha=fs, segundo=0, minutos=round(x.get("descansado", 0)/60, 1), que="pausa " + x["persona"]) for x in turnos if "pausa" in x)
     return R

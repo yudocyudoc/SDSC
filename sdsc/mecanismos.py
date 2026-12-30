@@ -13,7 +13,11 @@ def controles(cfg):
 
 def semilla_dia(cfg, fecha):
     """Renueva el azar diario sin reemplazar a la población al intervenir."""
-    return cfg.get("innovaciones", {}).get(fecha.isoformat(), cfg["semilla"])
+    base = cfg["semilla"]
+    if "semillas" in cfg:
+        from .variacion import Semillas
+        base = Semillas(base, cfg["semillas"])
+    return cfg.get("innovaciones", {}).get(fecha.isoformat(), base)
 
 
 def recordar(mem, ids, esperas, resultados, vinculos, peso, controles):

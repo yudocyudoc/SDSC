@@ -1,0 +1,405 @@
+{
+  "id": "vivo-roma",
+  "semilla": 41104,
+  "inicio": "2024-01-01",
+  "fin": "2024-12-31",
+  "personas": 4400,
+  "estaciones": 2,
+  "boca_a_boca": 0.02,
+  "turnos": [
+    {
+      "persona": "E01",
+      "puesto": "caja",
+      "inicio": 7,
+      "fin": 14,
+      "ritmo": 1.0,
+      "salario_hora": 65
+    },
+    {
+      "persona": "E02",
+      "puesto": "barra",
+      "inicio": 7,
+      "fin": 14,
+      "ritmo": 1.0,
+      "salario_hora": 82
+    },
+    {
+      "persona": "E03",
+      "puesto": "barra",
+      "inicio": 7,
+      "fin": 13,
+      "ritmo": 1.05,
+      "salario_hora": 82
+    },
+    {
+      "persona": "E04",
+      "puesto": "caja",
+      "inicio": 14,
+      "fin": 20,
+      "ritmo": 1.05,
+      "salario_hora": 65
+    },
+    {
+      "persona": "E05",
+      "puesto": "barra",
+      "inicio": 14,
+      "fin": 20,
+      "ritmo": 1.0,
+      "salario_hora": 82
+    },
+    {
+      "persona": "E06",
+      "puesto": "caja",
+      "inicio": 8,
+      "fin": 15,
+      "ritmo": 1.1,
+      "domingo": true,
+      "salario_hora": 65
+    },
+    {
+      "persona": "E05",
+      "puesto": "barra",
+      "inicio": 8,
+      "fin": 15,
+      "ritmo": 1.0,
+      "domingo": true,
+      "salario_hora": 82
+    }
+  ],
+  "cambios": [
+    {
+      "tipo": "local",
+      "desde": "2024-05-06",
+      "delivery": 0.16
+    },
+    {
+      "tipo": "precio",
+      "desde": "2024-09-02",
+      "factor": 1.05,
+      "articulos": [
+        "latte",
+        "capuchino"
+      ]
+    },
+    {
+      "tipo": "operacion",
+      "desde": "2024-04-01",
+      "tareas": {
+        "minutos_dia": {
+          "limpieza": 100,
+          "reposicion": 75,
+          "administracion": 60,
+          "mantenimiento": 65
+        }
+      }
+    },
+    {
+      "tipo": "operacion",
+      "desde": "2024-08-01",
+      "tareas": {
+        "minutos_dia": {
+          "limpieza": 60,
+          "reposicion": 40,
+          "administracion": 30,
+          "mantenimiento": 35
+        }
+      }
+    },
+    {
+      "tipo": "operacion",
+      "desde": "2024-08-01",
+      "tareas": {
+        "ventanas": {
+          "limpieza": [
+            7,
+            20
+          ],
+          "reposicion": [
+            7,
+            15
+          ],
+          "administracion": [
+            12,
+            19
+          ],
+          "mantenimiento": [
+            16,
+            20
+          ]
+        }
+      }
+    }
+  ],
+  "local": {
+    "mesas": [
+      2,
+      2,
+      2,
+      4,
+      4,
+      4,
+      4
+    ],
+    "permanencia_solo": 37,
+    "permanencia_grupo": 44,
+    "limpieza": 3,
+    "sentarse": 0.76,
+    "acepta_llevar": 0.55,
+    "salario_hora": 63.01,
+    "fijos_dia": 1600,
+    "costo_variable": 0.34,
+    "umbral_fila": 4,
+    "adaptar": false,
+    "comision": 0.25,
+    "empaque": 6,
+    "viaje": 21,
+    "demanda": 1.223,
+    "demora_caja": 1.25,
+    "delivery": 0,
+    "marketing": 0.05
+  },
+  "perfil": "cdmx-v1",
+  "barrio": {
+    "paso": 0.4,
+    "captacion": 3.0,
+    "tarjeta": 0.015,
+    "muestreo": 0.65,
+    "desde": 8,
+    "hasta": 10,
+    "omision": 0.05,
+    "error_grupo": 0.05,
+    "compra_acompanante": 0.84,
+    "segundos_comida": 45,
+    "costos": {
+      "cafe_g": 0.376,
+      "leche_ml": 0.028,
+      "avena_ml": 0.055,
+      "vasos": 3,
+      "pan_dulce_pza": 15,
+      "cuernito_jamon_pza": 34,
+      "chapata_pza": 50,
+      "gelatina_yogurt_pza": 17
+    },
+    "fijos_mes": {
+      "renta": 38000,
+      "servicios": 7600,
+      "mantenimiento": 2400,
+      "depreciacion": 3800,
+      "administracion": 3500,
+      "trabajo_propietario": 18000
+    },
+    "encargado": {
+      "puerta": {
+        "respuesta": "El sensor cuenta personas, no grupos. Los repartidores recogen fuera.",
+        "calidad": "procedimiento"
+      },
+      "grupos": {
+        "respuesta": "Creo que alrededor de la mitad viene sin compañía.",
+        "calidad": "estimacion"
+      },
+      "abandono": {
+        "respuesta": "Nunca lo hemos contado.",
+        "calidad": "desconocido"
+      }
+    }
+  },
+  "pagos": {
+    "tarjeta": 0.68,
+    "credito": 0.32,
+    "dividir": 0.24,
+    "rechazo": 0.025,
+    "rescate": 0.75,
+    "cancelar": 0.006,
+    "devolver": 0.004,
+    "propina": 0.17,
+    "tasa_propina": 0.1,
+    "tasa_debito": 0.015,
+    "tasa_credito": 0.022,
+    "error_caja": 0.08,
+    "descuadre": 20,
+    "fondo": 1500,
+    "sin_red": false,
+    "dias_debito": 1,
+    "dias_credito": 2,
+    "dias_app": 5
+  },
+  "urbano": {
+    "zona": "roma",
+    "colonia": "Roma Norte",
+    "alcaldia": "Cuauhtémoc",
+    "cp": "06700",
+    "referencia": "Entorno comercial y de ocio",
+    "mezcla": [
+      0.2,
+      0.36,
+      0.1,
+      0.34
+    ],
+    "hora": [
+      8.8,
+      11.7,
+      13.6,
+      12.1
+    ],
+    "dispersion": [
+      1.1,
+      2.6,
+      2.5,
+      2.5
+    ],
+    "paciencia": [
+      0.85,
+      1.25,
+      1.05,
+      1.3
+    ],
+    "precio": [
+      1,
+      1,
+      1.3,
+      0.9
+    ],
+    "lluvia": [
+      0.035,
+      0.035,
+      0.04,
+      0.035
+    ],
+    "tarde": [
+      0.1,
+      0.48,
+      0.45,
+      0.45
+    ],
+    "sensibilidad_espera": 0.85,
+    "persistencia_habito": 0.9,
+    "preferencia_festivo": [
+      -0.7,
+      0.6,
+      0.2,
+      0.3
+    ],
+    "semana_sabado": [
+      -0.7,
+      0.6,
+      0.15,
+      0.5
+    ],
+    "semana_domingo": [
+      -1,
+      0.5,
+      0.1,
+      0.3
+    ]
+  },
+  "aprendizaje": {
+    "altas": [],
+    "tutorias": []
+  },
+  "operacion": {
+    "lote": {
+      "activo": false,
+      "anuncio": "puerta",
+      "precio": 38,
+      "tazas": 6,
+      "gramos_taza": 15,
+      "trabajo_s": 75,
+      "coccion_s": 240,
+      "vida_min": 45,
+      "reponer": 1,
+      "inicio": 7,
+      "fin": 13,
+      "sustitucion": 0.35,
+      "servir_s": 14,
+      "costo_dia": 18
+    },
+    "orientacion": {
+      "activo": true,
+      "puesto": "barra",
+      "inicio": 8,
+      "fin": 11,
+      "trabajo_s": 25,
+      "ahorro_s": 14,
+      "alivio_percibido_min": 0.3
+    },
+    "tareas": {
+      "minutos_dia": {
+        "limpieza": 60,
+        "reposicion": 40,
+        "administracion": 30,
+        "mantenimiento": 35
+      },
+      "bloque_s": 120,
+      "politica": "protegida",
+      "proteger_desde": 12,
+      "ventanas": {
+        "limpieza": [
+          7,
+          20
+        ],
+        "reposicion": [
+          7,
+          15
+        ],
+        "administracion": [
+          12,
+          19
+        ],
+        "mantenimiento": [
+          19.5,
+          20
+        ]
+      }
+    },
+    "justicia": {
+      "visibilidad": 0.6,
+      "penalizacion_min": 0.5
+    }
+  },
+  "variacion": {
+    "dia": {
+      "sigma": 0.15,
+      "memoria": 0.7
+    },
+    "franja": {
+      "sigma": 0.3,
+      "minutos": 30
+    },
+    "rafagas": {
+      "fraccion": 0.3,
+      "cada_min": 25,
+      "ancho_s": 60
+    },
+    "fechas": {
+      "02-14": 1.34
+    },
+    "clientes": {
+      "rotacion_mes": 0.03
+    },
+    "equipo": {
+      "ritmo_dia": 0.08,
+      "prisa": 0.12,
+      "cola_prisa": 6,
+      "fatiga": 0.15,
+      "pausa_min": 30,
+      "enfermedad": 0.004,
+      "dias_enfermo": 2.5,
+      "descanso_semanal": 1
+    },
+    "fallas": {
+      "por_mes": 0.7,
+      "mediana_min": 45,
+      "dispersion": 1.0
+    },
+    "rehacer": {
+      "prob": 0.02
+    },
+    "lote": {
+      "merma_max": 0.5,
+      "dias": 7
+    }
+  },
+  "semillas": {
+    "poblacion": 41104
+  }
+}

@@ -129,3 +129,7 @@ En la rama de desarrollo urbano, ejecutar `python -m sdsc.generar_urbanos` desde
 ### Cafeterías urbanas enriquecidas
 
 Cinco nuevas historias (`rico-*`) con café de lote, orientación, tareas secundarias y experiencia percibida, sin reemplazar los mundos originales. [Mecanismos, límites y generación](docs/mundos-ricos.md). El [resumen del evaluador](docs/ricos-resultados.json) contiene resultados, no debe proporcionarse al investigador en una prueba ciega.
+
+### Cafeterías con vida propia
+
+Cinco casos `vivo-*`: días buenos y malos, ráfagas, equipo que descansa y se enferma, máquinas que fallan y clientes que se mudan. Incluye semillas por capa. [Mecanismos, medición contra dos negocios reales y límites](docs/variacion.md).
