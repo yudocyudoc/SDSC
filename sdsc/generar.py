@@ -23,6 +23,9 @@ def escribir(cfg, raiz="."):
     datos, verdad = Path(raiz, "datos", cfg["id"]), Path(raiz, "verdad", cfg["id"])
     datos.mkdir(parents=True, exist_ok=True)
     verdad.mkdir(parents=True, exist_ok=True)
+    if "urbano" in cfg:
+        from .urbano import publico
+        (datos/"ubicacion.json").write_text(json.dumps(publico(cfg), ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     columnas = barrio.COLUMNAS.copy()
     unidades = barrio.UNIDADES.copy()
     if "pagos" in cfg:

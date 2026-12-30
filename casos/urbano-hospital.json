@@ -1,0 +1,246 @@
+{
+  "id": "urbano-hospital",
+  "semilla": 41105,
+  "inicio": "2024-01-01",
+  "fin": "2024-12-31",
+  "personas": 5000,
+  "estaciones": 2,
+  "boca_a_boca": 0.02,
+  "turnos": [
+    {
+      "persona": "E01",
+      "puesto": "caja",
+      "inicio": 7,
+      "fin": 14,
+      "ritmo": 1.0,
+      "salario_hora": 65
+    },
+    {
+      "persona": "E02",
+      "puesto": "barra",
+      "inicio": 7,
+      "fin": 14,
+      "ritmo": 1.0,
+      "salario_hora": 82
+    },
+    {
+      "persona": "E03",
+      "puesto": "barra",
+      "inicio": 7,
+      "fin": 13,
+      "ritmo": 1.05,
+      "salario_hora": 82
+    },
+    {
+      "persona": "E04",
+      "puesto": "caja",
+      "inicio": 14,
+      "fin": 20,
+      "ritmo": 1.05,
+      "salario_hora": 65
+    },
+    {
+      "persona": "E05",
+      "puesto": "barra",
+      "inicio": 14,
+      "fin": 20,
+      "ritmo": 1.0,
+      "salario_hora": 82
+    },
+    {
+      "persona": "E06",
+      "puesto": "caja",
+      "inicio": 8,
+      "fin": 15,
+      "ritmo": 1.1,
+      "domingo": true,
+      "salario_hora": 65
+    },
+    {
+      "persona": "E05",
+      "puesto": "barra",
+      "inicio": 8,
+      "fin": 15,
+      "ritmo": 1.0,
+      "domingo": true,
+      "salario_hora": 82
+    }
+  ],
+  "cambios": [
+    {
+      "tipo": "pagos",
+      "desde": "2024-04-08",
+      "hasta": "2024-04-10",
+      "sin_red": true
+    },
+    {
+      "tipo": "registro",
+      "desde": "2024-10-01",
+      "hasta": "2024-10-07",
+      "fraccion_perdida": 0.12
+    }
+  ],
+  "local": {
+    "mesas": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "permanencia_solo": 37,
+    "permanencia_grupo": 44,
+    "limpieza": 3,
+    "sentarse": 0.25,
+    "acepta_llevar": 0.55,
+    "salario_hora": 63.01,
+    "fijos_dia": 1600,
+    "costo_variable": 0.34,
+    "umbral_fila": 4,
+    "adaptar": true,
+    "comision": 0.25,
+    "empaque": 6,
+    "viaje": 21,
+    "demanda": 1.0,
+    "demora_caja": 1.25,
+    "delivery": 0,
+    "marketing": 0.05
+  },
+  "perfil": "cdmx-v1",
+  "barrio": {
+    "paso": 0.45,
+    "captacion": 3.0,
+    "tarjeta": 0.015,
+    "muestreo": 0.65,
+    "desde": 8,
+    "hasta": 10,
+    "omision": 0.05,
+    "error_grupo": 0.05,
+    "compra_acompanante": 0.84,
+    "segundos_comida": 45,
+    "costos": {
+      "cafe_g": 0.376,
+      "leche_ml": 0.028,
+      "avena_ml": 0.055,
+      "vasos": 3,
+      "pan_dulce_pza": 15,
+      "cuernito_jamon_pza": 34,
+      "chapata_pza": 50,
+      "gelatina_yogurt_pza": 17
+    },
+    "fijos_mes": {
+      "renta": 25000,
+      "servicios": 7600,
+      "mantenimiento": 2400,
+      "depreciacion": 3800,
+      "administracion": 3500,
+      "trabajo_propietario": 18000
+    },
+    "encargado": {
+      "puerta": {
+        "respuesta": "El sensor cuenta personas, no grupos. Los repartidores recogen fuera.",
+        "calidad": "procedimiento"
+      },
+      "grupos": {
+        "respuesta": "Creo que alrededor de la mitad viene sin compañía.",
+        "calidad": "estimacion"
+      },
+      "abandono": {
+        "respuesta": "Nunca lo hemos contado.",
+        "calidad": "desconocido"
+      }
+    }
+  },
+  "pagos": {
+    "tarjeta": 0.42,
+    "credito": 0.32,
+    "dividir": 0.24,
+    "rechazo": 0.025,
+    "rescate": 0.75,
+    "cancelar": 0.006,
+    "devolver": 0.004,
+    "propina": 0.17,
+    "tasa_propina": 0.1,
+    "tasa_debito": 0.015,
+    "tasa_credito": 0.022,
+    "error_caja": 0.08,
+    "descuadre": 20,
+    "fondo": 1500,
+    "sin_red": false,
+    "dias_debito": 1,
+    "dias_credito": 2,
+    "dias_app": 5
+  },
+  "urbano": {
+    "zona": "hospital",
+    "colonia": "Doctores",
+    "alcaldia": "Cuauhtémoc",
+    "cp": "06720",
+    "referencia": "Entorno del Hospital General de México",
+    "mezcla": [
+      0.57,
+      0.2,
+      0.08,
+      0.15
+    ],
+    "hora": [
+      8.0,
+      9.3,
+      12.0,
+      10.0
+    ],
+    "dispersion": [
+      0.6,
+      1.9,
+      2.4,
+      2.0
+    ],
+    "paciencia": [
+      0.55,
+      0.75,
+      0.9,
+      0.8
+    ],
+    "precio": [
+      1,
+      1.2,
+      1.5,
+      1.1
+    ],
+    "lluvia": [
+      0.02,
+      0.025,
+      0.04,
+      0.02
+    ],
+    "tarde": [
+      0.02,
+      0.25,
+      0.3,
+      0.2
+    ],
+    "sensibilidad_espera": 1.3,
+    "persistencia_habito": 1.2,
+    "preferencia_festivo": [
+      -0.5,
+      0.1,
+      -0.6,
+      0.1
+    ],
+    "semana_sabado": [
+      -0.8,
+      0.1,
+      -0.3,
+      0.1
+    ],
+    "semana_domingo": [
+      -1.1,
+      0.1,
+      -0.5,
+      0.1
+    ]
+  },
+  "aprendizaje": {
+    "altas": [],
+    "tutorias": []
+  }
+}

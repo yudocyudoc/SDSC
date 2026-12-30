@@ -45,6 +45,14 @@ class Almacen:
     def casos(self):
         return sorted(p.name for p in (self.raiz / "datos").iterdir() if p.is_dir())
 
+    def ubicacion(self, caso):
+        if caso not in self.casos():
+            raise Malo("caso desconocido", 404)
+        ruta = self.raiz / "datos" / caso / "ubicacion.json"
+        if not ruta.is_file():
+            raise Malo("ubicación no registrada", 404)
+        return json.loads(ruta.read_text(encoding="utf-8"))
+
     def _base(self, tablas):
         db = sqlite3.connect(":memory:", check_same_thread=False)
         for t, cols in TABLAS.items():
@@ -192,6 +200,8 @@ def servidor(puerto=8000, raiz="."):
             def f():
                 if p == ["casos"]:
                     return A.resumen()
+                if len(p) == 2 and p[0] == "ubicacion":
+                    return A.ubicacion(p[1])
                 if len(p) == 3 and p[0] == "datos":
                     return A.consultar(p[1], p[2], parse_qsl(u.query, keep_blank_values=True))
                 raise Malo("ruta desconocida; empieza por /casos", 404)

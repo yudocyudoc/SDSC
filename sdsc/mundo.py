@@ -12,7 +12,7 @@ import numpy as np
 
 from .local import Local
 from .aprendizaje import Equipo, tarea
-from . import mexico
+from . import mexico, urbano
 from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
@@ -57,12 +57,13 @@ def horario(fecha):
 
 def poblacion(cfg):
     n, r = cfg["personas"], azar(cfg["semilla"], -999, 0)
-    tipo = r.choice(4, n, p=[0.40, 0.33, 0.15, 0.12])
-    hora = np.array([8.6, 11.0, 13.5, 11.5])[tipo] + r.normal(0, np.array([0.7, 2.9, 2.8, 2.2])[tipo])
-    tarde = (tipo != 0) & (r.random(n) < 0.42)  # café y pan de la tarde
+    u = cfg.get("urbano")
+    tipo = r.choice(4, n, p=u["mezcla"] if u else [0.40, 0.33, 0.15, 0.12])
+    hora = np.array(u["hora"] if u else [8.6, 11.0, 13.5, 11.5])[tipo] + r.normal(0, np.array(u["dispersion"] if u else [0.7, 2.9, 2.8, 2.2])[tipo])
+    tarde = (r.random(n) < np.array(u["tarde"])[tipo]) if u else (tipo != 0) & (r.random(n) < 0.42)  # café y pan de la tarde
     hora = np.where(tarde, r.normal(17.9, 0.9, n), hora)
     gusto = np.array([r.dirichlet([0.35, 1.3, 1.1, 1.5, 0.5, 0.4, 0.4]) for _ in range(n)])
-    return {
+    P = {
         "tipo": tipo, "hora": hora, "gusto": gusto.cumsum(1),
         "ganas": r.normal(-4.35, 1.0, n),
         "paciencia": r.lognormal(np.log(7.5), 0.4, n) * np.where(tipo == 0, 0.85, 1.15),
@@ -72,6 +73,10 @@ def poblacion(cfg):
         "hibrido": r.random(n),
         "habito": r.beta(1, 4, n), "memoria": np.full(n, 3.5), "calidad": np.ones(n),
     }
+    if u:
+        P["paciencia"] *= np.array(u["paciencia"])[tipo]
+        P["sens_precio"] *= np.array(u["precio"])[tipo]
+    return P
 
 
 def clima(semilla, d, fecha):
@@ -144,11 +149,17 @@ def turnos_del_dia(cfg, fecha, d):
         salen.append({"persona": "suplente" if falta else t["persona"], "puesto": t["puesto"],
                       "ini": t["inicio"] * 3600 + (0 if t["clave"] else tarde), "fin": t["fin"] * 3600,
                       "ritmo": 1.15 if falta else t.get("ritmo", 1.0)})
+        if "salario_hora" in t:
+            if type(t["salario_hora"]) not in (int, float) or not np.isfinite(t["salario_hora"]) or not 0 <= t["salario_hora"] <= 10000:
+                raise CambioInvalido("Salario por hora inválido")
+            salen[-1]["salario_hora"] = t["salario_hora"]
         if "relevo" in t:
             salen[-1]["relevo"] = t["relevo"]
     for t in faltan:  # si faltaron todos los de un puesto, alguien suple al primero
         if not any(x["puesto"] == t["puesto"] and x["ini"] < t["fin"] * 3600 and x["fin"] > t["inicio"] * 3600 for x in salen):
             salen.append({"persona": "suplente", "puesto": t["puesto"], "ini": t["inicio"] * 3600, "fin": t["fin"] * 3600, "ritmo": 1.15})
+            if "salario_hora" in t:
+                salen[-1]["salario_hora"] = t["salario_hora"]
     return salen
 
 
@@ -156,6 +167,8 @@ def simular(cfg, *, entorno=None):
     activos = controles(cfg)
     inicial = controles({})
     ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
+    urban = cfg.get("urbano")
+    clima_urbano = urbano.validar(cfg, CALENTAMIENTO) if urban else None
     s, n, P = cfg["semilla"], cfg["personas"], poblacion(cfg)
     hab, mem, cal = P["habito"], P["memoria"], P["calidad"]
 
@@ -215,8 +228,8 @@ def simular(cfg, *, entorno=None):
             movimientos = []
         mecanismos = activos if real else inicial
         abre, cierra = horario(f)
-        lluvia, temp = mexico.clima(azar(s, d, 1), f) if mx else clima(s, d, f)
-        festivo = fs in FESTIVOS
+        lluvia, temp = clima_urbano[f] if urban else (mexico.clima(azar(s, d, 1), f) if mx else clima(s, d, f))
+        festivo = urbano.calendario(f) if urban else fs in FESTIVOS
         # --- mañana: llegan compras y pan ---
         apertura = dict(stock)
         entra = dict.fromkeys(stock, 0.0)
@@ -233,12 +246,18 @@ def simular(cfg, *, entorno=None):
             for a in c.get("articulos", list(menu)):
                 precio[a] = int(round(precio[a] * c["factor"]))
         rel = np.mean([precio[a] / carta[a] for a in bebidas])
-        u = P["ganas"] + 3.4 * hab - 1.1 * mem / P["paciencia"] + 2.0 * (cal - 1)
-        u = u - 1.7 * P["sens_precio"] * (rel - 1) - 0.035 * min(lluvia, 20)
         t = P["tipo"]
-        u = u + np.array([[.35, -.15, .15, .1], [-2.4, .35, -.5, 0], [-3.2, .3, -1.2, -.3]])[0 if dow < 5 else dow - 4][t]
+        reaccion = urban["sensibilidad_espera"] if urban else 1.
+        u = P["ganas"] + 3.4 * hab - 1.1 * reaccion * mem / P["paciencia"] + 2.0 * (cal - 1)
+        u = u - 1.7 * P["sens_precio"] * (rel - 1) - (np.array(urban["lluvia"])[t] if urban else .035) * min(lluvia, 20)
+        if urban and dow >= 5:
+            u += np.array(urban["semana_sabado" if dow == 5 else "semana_domingo"])[t]
+        else:
+            u = u + np.array([[.35, -.15, .15, .1], [-2.4, .35, -.5, 0], [-3.2, .3, -1.2, -.3]])[0 if dow < 5 else dow - 4][t]
         if festivo:
-            u = u + np.array([-2.8, -.2, -1.2, -.4])[t]
+            u = u + np.array(urban["preferencia_festivo"] if urban else [-2.8, -.2, -1.2, -.4])[t]
+        if urban and any(a <= fs <= b for a, b in urban.get("vacaciones_estudiante", [])):
+            u = u - 1.8 * (t == 2)
         for c in vigentes(cfg, f, "competencia"):
             u = u - c["fuerza"] * P["cerca_rival"]
         r = azar(s, d, 2)
@@ -540,7 +559,7 @@ def simular(cfg, *, entorno=None):
         if entorno is not None and real:
             entorno.cerrar(fs, V, local)
         if mecanismos["habito"]:
-            hab *= .988
+            hab *= (1 - .012 * urban["persistencia_habito"]) if urban else .988
         compra_hoy = np.zeros(n, bool)
         idos = np.array(list(V), int)
         if len(idos):

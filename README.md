@@ -119,3 +119,9 @@ Los resultados de salón y delivery se regeneraron tras corregir la memoria de l
 [Pagos y conciliación](docs/pagos.md) incluye el perfil opcional barrio-pagos y cinco escenarios reproducibles.
 
 [Entre mesas](visor/README.md) permite reproducir cinco jornadas desde el navegador con el HTML autónomo del visor.
+
+## Cinco mundos urbanos CDMX
+
+[Datos externos, mecanismos, generación y límites](docs/mundos-urbanos.md).
+En la rama de desarrollo urbano, ejecutar `python -m sdsc.generar_urbanos` desde la raíz para materializar cinco historias de 2024, con sus registros y verdad separados.
+`python -m sdsc.plantillas_urbanas` reproduce el primer contraste de plantilla. `GET /ubicacion/{caso}` devuelve el contexto de los casos que lo registran.

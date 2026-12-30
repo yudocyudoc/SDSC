@@ -20,7 +20,7 @@ def tarea(articulo, bebidas):
 class Equipo:
     def __init__(self, cfg):
         p = cfg["aprendizaje"]
-        if set(p) - {"altas", "tutorias", "escala", "demora", "olvido"}:
+        if set(p) - {"altas", "tutorias", "escala", "demora", "olvido", "experiencia_inicial"}:
             raise ValueError("Parámetro desconocido")
         self.escala = p.get("escala", 180)
         self.demora = p.get("demora", .30)
@@ -34,6 +34,14 @@ class Equipo:
         ids = {t["persona"] for t in cfg["turnos"]}
         self.puestos = {i:i for i in ids}
         self.base = {}
+        # Identidades futuras también se admiten: su experiencia sólo entra al trabajar.
+        for nombre, tareas in p.get("experiencia_inicial", {}).items():
+            if not isinstance(nombre, str) or not nombre.strip() or not isinstance(tareas, dict):
+                raise ValueError("Experiencia inicial inválida")
+            for k, v in tareas.items():
+                if k not in TAREAS or type(v) not in (int, float) or not isfinite(v) or v < 0:
+                    raise ValueError("Experiencia inicial inválida")
+                self.base[nombre, k] = v
         cambios = set()
         for a in self.altas:
             nombre = a["persona"]

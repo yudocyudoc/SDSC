@@ -1,0 +1,21 @@
+{
+  "fuente": "https://api.openstreetmap.org/api/0.6/map?bbox=-99.155%2C19.41%2C-99.149%2C19.416",
+  "consultado": "2026-12-29",
+  "licencia": "OpenStreetMap contributors, ODbL 1.0",
+  "bbox": [
+    -99.155,
+    19.41,
+    -99.149,
+    19.416
+  ],
+  "sha256_extraccion": "21e9ef08fb34b51782ceef380a6ddf20032c131bfe46ed45a5d15dd7ba736bea",
+  "unidad": "objetos OSM etiquetados, no establecimientos únicos",
+  "conteos": {
+    "cafe": 0,
+    "alimentacion_otros": 6,
+    "oficinas": 1,
+    "educacion": 0,
+    "salud": 4,
+    "transporte": 21
+  }
+}

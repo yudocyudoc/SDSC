@@ -92,7 +92,9 @@ class Local:
         online = {x[1] for x in self.envios}
         ventas_app = sum(x[4] for x in lineas if x[1] in online)
         costo_app = ventas_app*(self.p["comision"] + self.p.get("marketing", 0)) + len(online)*self.p["empaque"]
-        salarios = sum(x["salio"]-x["ini"] for x in turnos)*self.p["salario_hora"]/3600
+        salarios = (sum((x["salio"]-x["ini"])*x.get("salario_hora", self.p["salario_hora"]) for x in turnos)/3600
+                    if any("salario_hora" in x for x in turnos) else
+                    sum(x["salio"]-x["ini"] for x in turnos)*self.p["salario_hora"]/3600)
         variable = ingresos*self.p["costo_variable"]
         fijo = self.p["fijos_dia"]
         return dict(fecha=fecha, ventas=ingresos, ventas_app=ventas_app, gastos_app=round(costo_app,2),

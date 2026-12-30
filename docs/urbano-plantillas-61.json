@@ -1,0 +1,33 @@
+{
+  "control": {
+    "dias": 90,
+    "resultados": {
+      "compro": 15516,
+      "sin_mesa": 1107,
+      "cancelado": 172,
+      "no_se_formo": 330,
+      "sin_producto": 102,
+      "abandono": 27
+    },
+    "ventas": 1637830,
+    "nomina": 216154.46,
+    "margen_operativo": 637193.44,
+    "espera_p90": 5.83
+  },
+  "medio_tiempo": {
+    "dias": 90,
+    "resultados": {
+      "compro": 14490,
+      "sin_mesa": 958,
+      "cancelado": 173,
+      "no_se_formo": 306,
+      "sin_producto": 95,
+      "abandono": 16
+    },
+    "ventas": 1534311,
+    "nomina": 195250.45,
+    "margen_operativo": 586222.8,
+    "espera_p90": 6.31
+  },
+  "alcance": "una semilla, hipótesis de ritmos y salarios; no conclusión comercial"
+}
