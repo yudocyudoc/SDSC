@@ -27,6 +27,7 @@ TABLAS = BASE | EXTRAS
 NUM = {"parte","propina","importe","comision","fondo","contado","esperado","diferencia","grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
 # lo que una persona dueña podría probar en su negocio
 CAMBIOS = {
+    "operacion": {"lote", "orientacion", "tareas", "justicia"},
     "local": {"mesas","delivery","adaptar","umbral_fila","limpieza","demora_caja"},
     "plantilla": {"quitar", "agregar"}, "precio": {"factor", "articulos"}, "estaciones": {"numero"},
 }
@@ -142,6 +143,15 @@ class Almacen:
         e = {"caso": p["caso"], "cambio": c, "hasta": fecha(p.get("hasta")), "prediccion": p.get("prediccion")}
         with self.candado:
             cfg = self._config(e)
+            if c and c["tipo"] == "operacion":
+                from .operacion import validar
+                if "operacion" not in cfg or not CAMBIOS["operacion"].intersection(c):
+                    raise Malo("se requiere caso con operacion y cambio")
+                try:
+                    base=cfg["operacion"]
+                    validar({k:base[k] | c.get(k,{}) for k in base})
+                except (ValueError,KeyError,TypeError) as exc:
+                    raise Malo(str(exc)) from None
             if c and c["tipo"] == "local":
                 from .local import validar
                 if "local" not in cfg or not CAMBIOS["local"].intersection(c):

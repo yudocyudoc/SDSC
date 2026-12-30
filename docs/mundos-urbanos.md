@@ -41,9 +41,9 @@ Son **cafeterías inventadas**, no observaciones de negocios existentes. Las coo
 | Pedidos remotos | Cola compartida de barra, canal remoto separado, entrega, comisión, empaque. El remoto heredado representa delivery, no exactamente recogida móvil. |
 | Registro administrativo vs operación | POS incompleto, cierres agrupados, cortes y cobros independientes, pérdida de red y registros. |
 | Diferencias de tolerancia/retorno | Paciencia heterogénea, desistimiento, abandono, hábitos y memoria con diferente efecto en la propensión de visita. |
-| Café listo por lote frente a demanda | **Pendiente de implementar** con trabajo de preparación, inventario de bebida, conservación, caducidad, precio y sustitución. No se simula mediante reducción artificial de duración. |
-| Recepción anticipada, justicia percibida | Pendiente; medir efectos sobre elección, percepción y abandono sin confundirlos con velocidad. |
-| Deuda operativa | Pendiente; la limpieza de mesas heredada no representa una obligación de trabajo diferida. |
+| Café listo por lote frente a demanda | Implementado en la segunda generación [rico-*](mundos-ricos.md), no en estos cinco originales. |
+| Recepción anticipada, justicia percibida | Implementado como mecanismos hipotéticos en [rico-*](mundos-ricos.md), con espera percibida separada. |
+| Deuda operativa | Acumuladores de trabajo diferido en [rico-*](mundos-ricos.md); la limpieza de mesas original no representa esa obligación. |
 
 Antecedentes de estructura: [UW asignación de recursos](https://ise.washington.edu/files/students/seniorprojects/17starbuckssm.pdf), [UW pedidos móviles](https://ise.washington.edu/files/students/seniorprojects/senior_starbucks.pdf), [Lu et al. 2013, sustitución y espera](https://repositorio.uchile.cl/bitstream/handle/2250/126320/Measuring%20the%20Effect.pdf?sequence=1). No se importan porcentajes de un supermercado como probabilidades del café. Se retienen los mecanismos como preguntas y se contrastarán con datos independientes.
 

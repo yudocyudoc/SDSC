@@ -125,3 +125,7 @@ Los resultados de salón y delivery se regeneraron tras corregir la memoria de l
 [Datos externos, mecanismos, generación y límites](docs/mundos-urbanos.md).
 En la rama de desarrollo urbano, ejecutar `python -m sdsc.generar_urbanos` desde la raíz para materializar cinco historias de 2024, con sus registros y verdad separados.
 `python -m sdsc.plantillas_urbanas` reproduce el primer contraste de plantilla. `GET /ubicacion/{caso}` devuelve el contexto de los casos que lo registran.
+
+### Cafeterías urbanas enriquecidas
+
+Cinco nuevas historias (`rico-*`) con café de lote, orientación, tareas secundarias y experiencia percibida, sin reemplazar los mundos originales. [Mecanismos, límites y generación](docs/mundos-ricos.md). El [resumen del evaluador](docs/ricos-resultados.json) contiene resultados, no debe proporcionarse al investigador en una prueba ciega.

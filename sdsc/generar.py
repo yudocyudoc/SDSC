@@ -36,6 +36,8 @@ def escribir(cfg, raiz="."):
     for k in T:
         cols = columnas[k].split() if k in columnas else (TABLAS | EXTRAS)[k]
         (datos / f"{k}.csv").write_bytes(_csv(T[k], cols))
+    if R.get("operacion"):
+        (verdad/"operacion.csv").write_bytes(_csv(R["operacion"],list(R["operacion"][0])))
     if "calle" in R:
         (verdad/"calle.csv").write_bytes(_csv(R["calle"], ["fecha","segundo","personas"]))
         (datos/"unidades.json").write_text(json.dumps(unidades,ensure_ascii=False,indent=2),encoding="utf-8")

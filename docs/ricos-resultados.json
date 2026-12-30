@@ -1,0 +1,107 @@
+{
+  "rico-reforma": {
+    "dias": 366,
+    "resultados": {
+      "compro": 51724,
+      "cancelado": 598,
+      "sin_mesa": 3153,
+      "abandono": 746,
+      "no_se_formo": 789,
+      "sin_producto": 281
+    },
+    "compras_dia": 141.32,
+    "espera_p90_min": 5.87,
+    "margen_operativo_mxn": 1750775.83,
+    "tazas_preparadas": 5040,
+    "tazas_vendidas": 2481,
+    "tazas_merma": 2559,
+    "orientados": 1815,
+    "adelantamientos": 923,
+    "horas_tareas": 640.83,
+    "deuda_max_horas": 0.33
+  },
+  "rico-del-valle": {
+    "dias": 366,
+    "resultados": {
+      "compro": 42842,
+      "cancelado": 403,
+      "sin_mesa": 4464,
+      "sin_producto": 56,
+      "no_se_formo": 52,
+      "abandono": 1
+    },
+    "compras_dia": 117.05,
+    "espera_p90_min": 5.95,
+    "margen_operativo_mxn": 1477721.2,
+    "tazas_preparadas": 2556,
+    "tazas_vendidas": 608,
+    "tazas_merma": 1948,
+    "orientados": 0,
+    "adelantamientos": 142,
+    "horas_tareas": 823.92,
+    "deuda_max_horas": 0.42
+  },
+  "rico-universitaria": {
+    "dias": 366,
+    "resultados": {
+      "compro": 39024,
+      "sin_mesa": 4125,
+      "no_se_formo": 60,
+      "cancelado": 387,
+      "sin_producto": 87,
+      "abandono": 4
+    },
+    "compras_dia": 106.62,
+    "espera_p90_min": 5.59,
+    "margen_operativo_mxn": 1176233.35,
+    "tazas_preparadas": 5626,
+    "tazas_vendidas": 484,
+    "tazas_merma": 5142,
+    "orientados": 77,
+    "adelantamientos": 55,
+    "horas_tareas": 579.83,
+    "deuda_max_horas": 0.33
+  },
+  "rico-roma": {
+    "dias": 366,
+    "resultados": {
+      "compro": 48997,
+      "sin_mesa": 5714,
+      "cancelado": 473,
+      "abandono": 1327,
+      "no_se_formo": 671,
+      "sin_producto": 181
+    },
+    "compras_dia": 133.87,
+    "espera_p90_min": 7.48,
+    "margen_operativo_mxn": 1618641.15,
+    "tazas_preparadas": 0,
+    "tazas_vendidas": 0,
+    "tazas_merma": 0,
+    "orientados": 341,
+    "adelantamientos": 185,
+    "horas_tareas": 1303.02,
+    "deuda_max_horas": 116.15
+  },
+  "rico-hospital": {
+    "dias": 366,
+    "resultados": {
+      "compro": 34240,
+      "cancelado": 336,
+      "sin_mesa": 1041,
+      "no_se_formo": 345,
+      "sin_producto": 25,
+      "abandono": 308
+    },
+    "compras_dia": 93.55,
+    "espera_p90_min": 5.56,
+    "margen_operativo_mxn": 731947.61,
+    "tazas_preparadas": 7631,
+    "tazas_vendidas": 3450,
+    "tazas_merma": 4181,
+    "orientados": 705,
+    "adelantamientos": 889,
+    "horas_tareas": 946.0,
+    "deuda_max_horas": 0.5
+  }
+}
