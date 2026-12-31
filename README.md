@@ -149,3 +149,11 @@ alternativa de tamaños de grupo observada en Portland por tipo de día;
 perfiles de concentración y ráfagas, con valores históricos compatibles.
 `python -m sdsc.generar_llegadas --semilla 1234 --salida /tmp/llegadas`
 genera configuraciones privadas; admite cruce con perfiles de clientela.
+
+### Servicio y capacidad productiva
+
+[Auditoría de tiempos, secuenciación, capacidad y evidencia](docs/servicio-evidencia.md):
+ley de caja observada en Santa Fe como alternativa, sensibilidad de barra y
+habilidades por tarea, contraste de actividades secundarias. La traza
+`servicio_real.csv` es privada del evaluador. Generación reproducible con
+`python -m sdsc.generar_servicio --semilla 1234 --salida /tmp/servicio`.

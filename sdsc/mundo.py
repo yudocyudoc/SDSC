@@ -12,7 +12,7 @@ import numpy as np
 
 from .local import Local
 from .aprendizaje import Equipo, tarea
-from . import mexico, urbano, variacion, clientela, llegadas
+from . import mexico, urbano, variacion, clientela, llegadas, servicio
 from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
@@ -40,7 +40,7 @@ INSUMOS = {
 }
 PAN = {"concha_pza": 45, "croissant_pza": 35, "sandwich_pza": 22}
 FESTIVOS = {"2027-01-01", "2027-02-01", "2027-03-15", "2027-03-25", "2027-03-26", "2027-05-01", "2027-09-16"}
-ESTACION_S = 45  # segundos que una bebida ocupa una estación
+ESTACION_S = servicio.BASE["estacion_s"]  # referencia histórica; ley configurable
 
 
 class CambioInvalido(ValueError):
@@ -182,6 +182,7 @@ def turnos_del_dia(cfg, fecha, d):
 def simular(cfg, *, entorno=None):
     pc = clientela.parametros(cfg)
     pl = llegadas.parametros(cfg)
+    ps = servicio.parametros(cfg)
     activos = controles(cfg)
     inicial = controles({})
     ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
@@ -219,6 +220,8 @@ def simular(cfg, *, entorno=None):
     R = {k: [] for k in ("visitas", "lineas", "bebidas", "inventario", "turnos", "dias", "fila")}
     if varia:
         R["incidentes"] = []
+    if cfg.get("traza_servicio"):
+        R["servicio_real"] = []
     if cfg.get("perfil") not in (None, "cdmx-v1"):
         raise ValueError("perfil desconocido")
     mx = cfg.get("perfil") == "cdmx-v1"
@@ -452,6 +455,12 @@ def simular(cfg, *, entorno=None):
                 hechos.append(a)
             return hechos
 
+        def trazar_servicio(x, nombre, tt, dur, unidades=1):
+            if real and "servicio_real" in R:
+                R["servicio_real"].append(dict(fecha=fs, persona=x["persona"],
+                    puesto=x["puesto"], tarea=nombre, inicio_s=tt,
+                    fin_s=tt+dur, unidades=unidades))
+
         def trabajo_auxiliar(tt, protegido):
             if not op or tt >= cierra: return
             t = op["tareas"]
@@ -462,7 +471,8 @@ def simular(cfg, *, entorno=None):
                     dur = min(t["bloque_s"], x["fin"]-tt, cierra-tt)
                     pedido = deuda.tomar(puesto,dur,tt,t["ventanas"]) if dur>0 else None
                     if pedido:
-                        _, dur = pedido
+                        nombre, dur = pedido
+                        trazar_servicio(x, nombre, tt, dur)
                         libres[puesto].remove(x)
                         x["ocupado"]=tt+dur
                         ev(tt+dur,"fin_auxiliar",x)
@@ -490,7 +500,13 @@ def simular(cfg, *, entorno=None):
                     continue
                 x = libres["caja"].pop(0)
                 V[i]["atiende"] = tt
-                dur = 52 * (params["demora_caja"] if local else 1) * x["ritmo"] * svc[i, 0]
+                # Mantener el orden aritmético histórico para la ley por defecto.
+                escala_caja = (params["demora_caja"] if local else 1)
+                if ps["caja_ley"] == "lognormal":
+                    dur = ps["caja_mediana_s"] * escala_caja * x["ritmo"] * svc[i, 0]
+                else:
+                    dur = servicio.caja_base(ps, svc[i, 0]) * escala_caja * x["ritmo"]
+                dur *= servicio.factor(ps, x["persona"], "cobro")
                 if op and V[i].get("orientado"):
                     dur=max(10,dur-op["orientacion"]["ahorro_s"])
                 if vive:
@@ -498,10 +514,11 @@ def simular(cfg, *, entorno=None):
                 if aprender:
                     dur *= aprender.factor(x, "cobro")
                     x["ocupado"] = tt + dur
+                trazar_servicio(x, "cobro", tt, dur)
                 ev(tt + dur, "cobrado", (i, x))
             while cola and libres["barra"]:
                 lote = [cola[0]]  # dos bebidas iguales seguidas se preparan juntas
-                if len(cola) > 1 and cola[1]["articulo"] == cola[0]["articulo"]:
+                if ps["agrupar_iguales"] and len(cola) > 1 and cola[1]["articulo"] == cola[0]["articulo"]:
                     lote.append(cola[1])
                 pide = sum(menu[b["articulo"]][2] for b in lote)
                 if pide > est_libres:
@@ -512,7 +529,7 @@ def simular(cfg, *, entorno=None):
                     cola.popleft()
                 x = libres["barra"].pop(0)
                 est_libres -= pide
-                dur = sum((menu[b["articulo"]][1] or perfil["segundos_comida"]) * svc[b["persona"], 1 + j % 2] * (1 if j == 0 else .55) for j, b in enumerate(lote)) * x["ritmo"]
+                dur = sum((menu[b["articulo"]][1] or perfil["segundos_comida"]) * servicio.ruido_barra(ps, svc[b["persona"], 1 + j % 2]) * (1 if j == 0 else ps["segundo_factor"]) * servicio.factor(ps, x["persona"], tarea(b["articulo"], bebidas)) for j, b in enumerate(lote)) * x["ritmo"]
                 if vive:
                     dur = variacion.esfuerzo(vive, x, tt, len(cola), dur)
                 if aprender:
@@ -523,7 +540,8 @@ def simular(cfg, *, entorno=None):
                     if real and cfg.get("traza_visor"):
                         V[b["persona"]].setdefault("inicio_barra", tt)
                 if pide:
-                    ev(tt + min(ESTACION_S, dur), "estacion", pide)
+                    ev(tt + min(ps["estacion_s"], dur), "estacion", pide)
+                trazar_servicio(x, tarea(lote[0]["articulo"], bebidas), tt, dur, len(lote))
                 ev(tt + dur, "lista", (lote, x))
             if op and libres["barra"] and not cola and cafe.solicita(tt):
                 lp=op["lote"]
@@ -534,6 +552,7 @@ def simular(cfg, *, entorno=None):
                     stock["cafe_g"]-=g
                     consumo["cafe_g"]+=g
                     cafe.iniciar()
+                    trazar_servicio(x, "preparar_lote", tt, lp["trabajo_s"], lp["tazas"])
                     x["ocupado"]=tt+lp["trabajo_s"]
                     ev(x["ocupado"],"fin_auxiliar",x)
                     ev(x["ocupado"]+lp["coccion_s"],"lote_listo",None)
@@ -575,6 +594,7 @@ def simular(cfg, *, entorno=None):
                                 disponibles.pop(0)
                                 x["ocupado"]=tt+o["trabajo_s"]
                                 orientacion_s+=o["trabajo_s"]
+                                trazar_servicio(x, "orientacion", tt, o["trabajo_s"])
                                 ev(x["ocupado"],"fin_orientacion",(z,x))
                     ev(tt + P["paciencia"][z] * 60 * ruido[z] * pc["umbral_abandono"], "harto", z)
             elif que == "harto":
@@ -616,6 +636,7 @@ def simular(cfg, *, entorno=None):
                             servicio_lote=True
                             dur=op["lote"]["servir_s"]
                             servicio_lote_s+=dur
+                            trazar_servicio(x, "servir_lote", tt, dur)
                             x["ocupado"]=tt+dur
                             ev(tt+dur,"lista",([dict(dia=fs,ticket=tk,articulo=a,persona=i,emite=tt,inicio=tt,barista=x["persona"])],x))
                         elif a in bebidas or (perfil and perfil["segundos_comida"]):
@@ -705,6 +726,7 @@ def simular(cfg, *, entorno=None):
                 for x in (tutor, alumno):
                     libres[x["puesto"]].remove(x)
                     x["activo"] = False
+                    trazar_servicio(x, "formacion", tt, hasta-tt)
                 ev(hasta, "fin_formacion", z)
             elif que == "fin_formacion":
                 tutor, alumno, registro = z

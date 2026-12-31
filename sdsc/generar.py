@@ -36,6 +36,9 @@ def escribir(cfg, raiz="."):
     for k in T:
         cols = columnas[k].split() if k in columnas else (TABLAS | EXTRAS)[k]
         (datos / f"{k}.csv").write_bytes(_csv(T[k], cols))
+    if "servicio_real" in R:
+        campos = "fecha persona puesto tarea inicio_s fin_s unidades".split()
+        (verdad/"servicio_real.csv").write_bytes(_csv(R["servicio_real"], campos))
     if R.get("operacion"):
         (verdad/"operacion.csv").write_bytes(_csv(R["operacion"],list(R["operacion"][0])))
     if R.get("incidentes"):
