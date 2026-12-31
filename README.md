@@ -157,3 +157,11 @@ ley de caja observada en Santa Fe como alternativa, sensibilidad de barra y
 habilidades por tarea, contraste de actividades secundarias. La traza
 `servicio_real.csv` es privada del evaluador. Generación reproducible con
 `python -m sdsc.generar_servicio --semilla 1234 --salida /tmp/servicio`.
+
+### Mantenimiento y condición operativa
+
+[Antecedentes, acumuladores y escenarios](docs/deterioro-evidencia.md):
+índice reversible de condición ligado a extracciones y mantenimiento
+realizado, hipótesis separadas de velocidad y calidad, balance y
+traza privada. `python -m sdsc.generar_deterioro --semilla 1234 --salida /tmp/deterioro`
+genera familias privadas cruzables con las tres fases anteriores.

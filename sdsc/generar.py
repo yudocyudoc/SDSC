@@ -39,6 +39,8 @@ def escribir(cfg, raiz="."):
     if "servicio_real" in R:
         campos = "fecha persona puesto tarea inicio_s fin_s unidades".split()
         (verdad/"servicio_real.csv").write_bytes(_csv(R["servicio_real"], campos))
+    if R.get("condicion_real"):
+        (verdad/"condicion_real.csv").write_bytes(_csv(R["condicion_real"],list(R["condicion_real"][0])))
     if R.get("operacion"):
         (verdad/"operacion.csv").write_bytes(_csv(R["operacion"],list(R["operacion"][0])))
     if R.get("incidentes"):

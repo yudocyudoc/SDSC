@@ -12,7 +12,7 @@ import numpy as np
 
 from .local import Local
 from .aprendizaje import Equipo, tarea
-from . import mexico, urbano, variacion, clientela, llegadas, servicio
+from . import mexico, urbano, variacion, clientela, llegadas, servicio, deterioro
 from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
@@ -183,6 +183,8 @@ def simular(cfg, *, entorno=None):
     pc = clientela.parametros(cfg)
     pl = llegadas.parametros(cfg)
     ps = servicio.parametros(cfg)
+    pd = deterioro.parametros(cfg)
+    condicion = deterioro.Condicion(pd, cfg["estaciones"]) if pd is not None else None
     activos = controles(cfg)
     inicial = controles({})
     ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
@@ -222,6 +224,8 @@ def simular(cfg, *, entorno=None):
         R["incidentes"] = []
     if cfg.get("traza_servicio"):
         R["servicio_real"] = []
+    if condicion:
+        R["condicion_real"] = []
     if cfg.get("perfil") not in (None, "cdmx-v1"):
         raise ValueError("perfil desconocido")
     mx = cfg.get("perfil") == "cdmx-v1"
@@ -376,6 +380,7 @@ def simular(cfg, *, entorno=None):
         V, Q, fila, cola = {}, [], deque(), deque()
         libres = {"caja": [], "barra": []}
         est_libres = min([c["numero"] for c in vigentes(cfg, f, "estaciones")][-1:], default=cfg["estaciones"])
+        extracciones, extra_maquina_s, expuestos = 0, 0., set()
         sec, consumo, ventas_pan = 0, dict.fromkeys(stock, 0.0), dict.fromkeys(pan, 0)
 
         def ev(tt, que, dato):
@@ -491,7 +496,7 @@ def simular(cfg, *, entorno=None):
                             break
 
         def avanzar(tt):
-            nonlocal est_libres, num
+            nonlocal est_libres, num, extracciones, extra_maquina_s
             if vive: interrumpir(tt)
             trabajo_auxiliar(tt, True)
             while fila and libres["caja"]:
@@ -535,12 +540,25 @@ def simular(cfg, *, entorno=None):
                 if aprender:
                     dur *= aprender.factor(x, tarea(lote[0]["articulo"], bebidas))
                     x["ocupado"] = tt + dur
+                ocupacion_estacion = min(ps["estacion_s"], dur)
+                if condicion and pide:
+                    extra = condicion.extra_s(ocupacion_estacion)
+                    extracciones += pide
+                    extra_maquina_s += extra * pide
+                    ocupacion_estacion += extra
+                    dur += extra
+                    if vive and extra:
+                        x["carga"] = 1 - (1 - x["carga"]) * np.exp(-extra / 3600)
+                        x["termina"] += extra
+                    # Si se documenta ocupación para formación, incluir también la espera de máquina.
+                    if aprender:
+                        x["ocupado"] = tt + dur
                 for b in lote:
                     b.update(inicio=tt, barista=x["persona"])
                     if real and cfg.get("traza_visor"):
                         V[b["persona"]].setdefault("inicio_barra", tt)
                 if pide:
-                    ev(tt + min(ps["estacion_s"], dur), "estacion", pide)
+                    ev(tt + ocupacion_estacion, "estacion", pide)
                 trazar_servicio(x, tarea(lote[0]["articulo"], bebidas), tt, dur, len(lote))
                 ev(tt + dur, "lista", (lote, x))
             if op and libres["barra"] and not cola and cafe.solicita(tt):
@@ -702,6 +720,8 @@ def simular(cfg, *, entorno=None):
                             cola.appendleft({k: b[k] for k in ("dia", "ticket", "articulo", "persona", "emite")})
                             if real: R["incidentes"].append(dict(fecha=fs, segundo=round(tt), minutos=0, que="bebida rehecha"))
                 for b in lote:
+                    if condicion and menu[b["articulo"]][2]:
+                        expuestos.add(b["persona"])
                     b["lista"] = tt
                     if real:
                         if b["articulo"] in bebidas or b["articulo"]=="cafe_del_dia":
@@ -802,10 +822,16 @@ def simular(cfg, *, entorno=None):
             ok = np.array([x == "compro" for x in res]) & (total <= tolerancia)
             percibida = np.array([v["espera_percibida_min"] for v in V.values()]) if op else esp
             recordar(mem, idos, percibida, res, P["vinculos"], cfg["boca_a_boca"] * pc["peso_boca_relativo"], mecanismos, actualiza=pc["actualiza_memoria"])
+            calidad_visita = calidad_hoy
+            if condicion and pd["perdida_calidad_max"]:
+                calidad_visita = np.array([calidad_hoy * condicion.factor_calidad(i in expuestos)
+                                          for i in idos])
             if mecanismos["habito"]:
-                hab[idos] = np.where(ok, hab[idos] + pc["aprende_habito_bueno"] * (1 - hab[idos]) * calidad_hoy, hab[idos] * pc["retiene_habito_malo"])
-            bebio = idos[[x == "compro" for x in res]]
-            cal[bebio] += pc["actualiza_calidad"] * (calidad_hoy - cal[bebio])
+                hab[idos] = np.where(ok, hab[idos] + pc["aprende_habito_bueno"] * (1 - hab[idos]) * calidad_visita, hab[idos] * pc["retiene_habito_malo"])
+            compras = np.array([x == "compro" for x in res])
+            bebio = idos[compras]
+            calidad_compra = calidad_visita[compras] if isinstance(calidad_visita, np.ndarray) else calidad_visita
+            cal[bebio] += pc["actualiza_calidad"] * (calidad_compra - cal[bebio])
             compra_hoy[bebio] = True
         compras28.append(compra_hoy)
         # --- cierre: merma, conteo y pedidos ---
@@ -814,6 +840,14 @@ def simular(cfg, *, entorno=None):
         if op:
             cafe.cierre()
             deuda.comprobar()
+            if condicion:
+                q_espresso = condicion.factor_calidad(True)
+                fila_condicion = condicion.cerrar(extracciones, deuda.hecha["mantenimiento"])
+                if real:
+                    R["condicion_real"].append(dict(fecha=fs, **fila_condicion,
+                        deuda_mantenimiento_s=deuda.pendiente["mantenimiento"],
+                        extra_estacion_s=extra_maquina_s, grupos_espresso=len(expuestos),
+                        factor_calidad_espresso=q_espresso))
             merma_lote=cafe.merma*op["lote"]["gramos_taza"]
             if ajuste and cafe.producidas: ajuste.h.append((cafe.producidas, cafe.merma))
             consumo["cafe_g"]-=merma_lote

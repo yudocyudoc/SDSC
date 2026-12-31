@@ -1,0 +1,618 @@
+[
+  {
+    "zona": "roma",
+    "escenario": "sin_efecto",
+    "restringir": false,
+    "huella_pre": "c3908dbcbf97eb37c448b5535265a8cbf2f9da6b8b3504ec5e96159fe064471e",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.3026,
+        "carga_fin": 0.2987,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6900,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4640,
+        "espera_p90": 9.82
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2987,
+        "carga_fin": 0.2933,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 16.92,
+        "extracciones": 6166,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4231,
+        "espera_p90": 9.15
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.2933,
+        "carga_fin": 0.3273,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 17.5,
+        "extracciones": 6795,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4728,
+        "espera_p90": 9.57
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "sin_efecto",
+    "restringir": true,
+    "huella_pre": "c3908dbcbf97eb37c448b5535265a8cbf2f9da6b8b3504ec5e96159fe064471e",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.3026,
+        "carga_fin": 0.2987,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6900,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4640,
+        "espera_p90": 9.82
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2987,
+        "carga_fin": 0.7734,
+        "deuda_mantenimiento_h": 16.56,
+        "mantenimiento_h": 0.36,
+        "extracciones": 6284,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4310,
+        "espera_p90": 8.37
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.7734,
+        "carga_fin": 0.3112,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 34.06,
+        "extracciones": 6247,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4288,
+        "espera_p90": 9.58
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "solo_tiempo",
+    "restringir": false,
+    "huella_pre": "171047cd936982a28b3acfd90da8a05ef42462424172495b5cc611cada4565b5",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2989,
+        "carga_fin": 0.2883,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6629,
+        "extra_estacion_h": 11.51,
+        "calidad_espresso_media": 1.0,
+        "compras": 4483,
+        "espera_p90": 10.1
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2883,
+        "carga_fin": 0.29,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 16.92,
+        "extracciones": 6044,
+        "extra_estacion_h": 10.47,
+        "calidad_espresso_media": 1.0,
+        "compras": 4116,
+        "espera_p90": 10.16
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.29,
+        "carga_fin": 0.3205,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 17.5,
+        "extracciones": 6637,
+        "extra_estacion_h": 11.7,
+        "calidad_espresso_media": 1.0,
+        "compras": 4613,
+        "espera_p90": 10.29
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "solo_tiempo",
+    "restringir": true,
+    "huella_pre": "171047cd936982a28b3acfd90da8a05ef42462424172495b5cc611cada4565b5",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2989,
+        "carga_fin": 0.2883,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6629,
+        "extra_estacion_h": 11.51,
+        "calidad_espresso_media": 1.0,
+        "compras": 4483,
+        "espera_p90": 10.1
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2883,
+        "carga_fin": 0.7704,
+        "deuda_mantenimiento_h": 16.67,
+        "mantenimiento_h": 0.24,
+        "extracciones": 6074,
+        "extra_estacion_h": 21.12,
+        "calidad_espresso_media": 1.0,
+        "compras": 4143,
+        "espera_p90": 9.89
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.7704,
+        "carga_fin": 0.3038,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 34.17,
+        "extracciones": 6027,
+        "extra_estacion_h": 8.29,
+        "calidad_espresso_media": 1.0,
+        "compras": 4161,
+        "espera_p90": 9.89
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "solo_calidad",
+    "restringir": false,
+    "huella_pre": "d9b5a476facdad4717728dbe2af8303469b6ba82af324cab2d14e858310b8cc2",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2891,
+        "carga_fin": 0.2818,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6341,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 0.9307,
+        "compras": 4279,
+        "espera_p90": 9.37
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2818,
+        "carga_fin": 0.274,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 16.92,
+        "extracciones": 5656,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 0.9313,
+        "compras": 3855,
+        "espera_p90": 9.04
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.274,
+        "carga_fin": 0.3089,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 17.5,
+        "extracciones": 6315,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 0.9301,
+        "compras": 4363,
+        "espera_p90": 9.24
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "solo_calidad",
+    "restringir": true,
+    "huella_pre": "d9b5a476facdad4717728dbe2af8303469b6ba82af324cab2d14e858310b8cc2",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2891,
+        "carga_fin": 0.2818,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6341,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 0.9307,
+        "compras": 4279,
+        "espera_p90": 9.37
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2818,
+        "carga_fin": 0.7406,
+        "deuda_mantenimiento_h": 16.59,
+        "mantenimiento_h": 0.33,
+        "extracciones": 5643,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 0.861,
+        "compras": 3839,
+        "espera_p90": 8.1
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.7406,
+        "carga_fin": 0.2843,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 34.09,
+        "extracciones": 5522,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 0.9461,
+        "compras": 3804,
+        "espera_p90": 8.55
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "ambos",
+    "restringir": false,
+    "huella_pre": "30c83b28355ddf75e5d59d33204e6e0932a4a9bf70984d1e0ebc0f53ceb5c05b",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2844,
+        "carga_fin": 0.279,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6237,
+        "extra_estacion_h": 10.33,
+        "calidad_espresso_media": 0.9316,
+        "compras": 4193,
+        "espera_p90": 9.93
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.279,
+        "carga_fin": 0.2755,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 16.92,
+        "extracciones": 5582,
+        "extra_estacion_h": 9.18,
+        "calidad_espresso_media": 0.9322,
+        "compras": 3798,
+        "espera_p90": 9.72
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.2755,
+        "carga_fin": 0.3015,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 17.5,
+        "extracciones": 6135,
+        "extra_estacion_h": 10.25,
+        "calidad_espresso_media": 0.931,
+        "compras": 4239,
+        "espera_p90": 9.51
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "ambos",
+    "restringir": true,
+    "huella_pre": "30c83b28355ddf75e5d59d33204e6e0932a4a9bf70984d1e0ebc0f53ceb5c05b",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2844,
+        "carga_fin": 0.279,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6237,
+        "extra_estacion_h": 10.33,
+        "calidad_espresso_media": 0.9316,
+        "compras": 4193,
+        "espera_p90": 9.93
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.279,
+        "carga_fin": 0.7476,
+        "deuda_mantenimiento_h": 16.72,
+        "mantenimiento_h": 0.2,
+        "extracciones": 5540,
+        "extra_estacion_h": 18.52,
+        "calidad_espresso_media": 0.8625,
+        "compras": 3763,
+        "espera_p90": 9.2
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.7476,
+        "carga_fin": 0.2792,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 34.22,
+        "extracciones": 5390,
+        "extra_estacion_h": 6.84,
+        "calidad_espresso_media": 0.9468,
+        "compras": 3698,
+        "espera_p90": 9.34
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "acumulacion_lenta",
+    "restringir": false,
+    "huella_pre": "eb19024bf762c42837313737c15764a7a0bc7c1f2cfe213ef441a38da5744836",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2896,
+        "carga_fin": 0.2844,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6146,
+        "extra_estacion_h": 10.49,
+        "calidad_espresso_media": 0.9295,
+        "compras": 4137,
+        "espera_p90": 10.04
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2844,
+        "carga_fin": 0.2794,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 16.92,
+        "extracciones": 5526,
+        "extra_estacion_h": 9.43,
+        "calidad_espresso_media": 0.9298,
+        "compras": 3761,
+        "espera_p90": 9.68
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.2794,
+        "carga_fin": 0.2933,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 17.5,
+        "extracciones": 6198,
+        "extra_estacion_h": 10.64,
+        "calidad_espresso_media": 0.9291,
+        "compras": 4283,
+        "espera_p90": 9.91
+      }
+    ]
+  },
+  {
+    "zona": "roma",
+    "escenario": "acumulacion_lenta",
+    "restringir": true,
+    "huella_pre": "eb19024bf762c42837313737c15764a7a0bc7c1f2cfe213ef441a38da5744836",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.2896,
+        "carga_fin": 0.2844,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 18.67,
+        "extracciones": 6146,
+        "extra_estacion_h": 10.49,
+        "calidad_espresso_media": 0.9295,
+        "compras": 4137,
+        "espera_p90": 10.04
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.2844,
+        "carga_fin": 0.5013,
+        "deuda_mantenimiento_h": 16.69,
+        "mantenimiento_h": 0.22,
+        "extracciones": 5559,
+        "extra_estacion_h": 13.38,
+        "calidad_espresso_media": 0.901,
+        "compras": 3786,
+        "espera_p90": 9.12
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.5013,
+        "carga_fin": 0.2508,
+        "deuda_mantenimiento_h": 0.58,
+        "mantenimiento_h": 34.19,
+        "extracciones": 5513,
+        "extra_estacion_h": 7.96,
+        "calidad_espresso_media": 0.9395,
+        "compras": 3783,
+        "espera_p90": 9.7
+      }
+    ]
+  },
+  {
+    "zona": "reforma",
+    "escenario": "sin_efecto",
+    "restringir": false,
+    "huella_pre": "3c0ad4ac8e735b59afcb26c1d88be72254610a723963657e0e7a7a39fe882fc6",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.4648,
+        "carga_fin": 0.4194,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 10.67,
+        "extracciones": 6501,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4512,
+        "espera_p90": 7.1
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.4194,
+        "carga_fin": 0.4407,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 9.67,
+        "extracciones": 6417,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4397,
+        "espera_p90": 6.93
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.4407,
+        "carga_fin": 0.4524,
+        "deuda_mantenimiento_h": 0.33,
+        "mantenimiento_h": 10.0,
+        "extracciones": 7053,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4896,
+        "espera_p90": 7.62
+      }
+    ]
+  },
+  {
+    "zona": "reforma",
+    "escenario": "sin_efecto",
+    "restringir": true,
+    "huella_pre": "3c0ad4ac8e735b59afcb26c1d88be72254610a723963657e0e7a7a39fe882fc6",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.4648,
+        "carga_fin": 0.4194,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 10.67,
+        "extracciones": 6501,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4512,
+        "espera_p90": 7.1
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.4194,
+        "carga_fin": 0.8214,
+        "deuda_mantenimiento_h": 9.43,
+        "mantenimiento_h": 0.23,
+        "extracciones": 6469,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4422,
+        "espera_p90": 6.86
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.8214,
+        "carga_fin": 0.4253,
+        "deuda_mantenimiento_h": 0.33,
+        "mantenimiento_h": 19.43,
+        "extracciones": 6635,
+        "extra_estacion_h": 0.0,
+        "calidad_espresso_media": 1.0,
+        "compras": 4575,
+        "espera_p90": 7.48
+      }
+    ]
+  },
+  {
+    "zona": "reforma",
+    "escenario": "ambos",
+    "restringir": false,
+    "huella_pre": "ab4e1a6d9be7400660a7213fe2665378a9a60f5b9413125b7feadd70f5de10d4",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.4186,
+        "carga_fin": 0.3815,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 10.67,
+        "extracciones": 5534,
+        "extra_estacion_h": 12.87,
+        "calidad_espresso_media": 0.9036,
+        "compras": 3721,
+        "espera_p90": 7.04
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.3815,
+        "carga_fin": 0.3996,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 9.67,
+        "extracciones": 5480,
+        "extra_estacion_h": 12.77,
+        "calidad_espresso_media": 0.9034,
+        "compras": 3628,
+        "espera_p90": 6.86
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.3996,
+        "carga_fin": 0.4115,
+        "deuda_mantenimiento_h": 0.33,
+        "mantenimiento_h": 10.0,
+        "extracciones": 6002,
+        "extra_estacion_h": 14.51,
+        "calidad_espresso_media": 0.8993,
+        "compras": 4032,
+        "espera_p90": 7.54
+      }
+    ]
+  },
+  {
+    "zona": "reforma",
+    "escenario": "ambos",
+    "restringir": true,
+    "huella_pre": "ab4e1a6d9be7400660a7213fe2665378a9a60f5b9413125b7feadd70f5de10d4",
+    "meses": [
+      {
+        "mes": "2024-01",
+        "carga_inicio": 0.4186,
+        "carga_fin": 0.3815,
+        "deuda_mantenimiento_h": 0.0,
+        "mantenimiento_h": 10.67,
+        "extracciones": 5534,
+        "extra_estacion_h": 12.87,
+        "calidad_espresso_media": 0.9036,
+        "compras": 3721,
+        "espera_p90": 7.04
+      },
+      {
+        "mes": "2024-02",
+        "carga_inicio": 0.3815,
+        "carga_fin": 0.7782,
+        "deuda_mantenimiento_h": 9.51,
+        "mantenimiento_h": 0.16,
+        "extracciones": 5392,
+        "extra_estacion_h": 19.81,
+        "calidad_espresso_media": 0.8483,
+        "compras": 3565,
+        "espera_p90": 7.0
+      },
+      {
+        "mes": "2024-03",
+        "carga_inicio": 0.7782,
+        "carga_fin": 0.3776,
+        "deuda_mantenimiento_h": 0.33,
+        "mantenimiento_h": 19.51,
+        "extracciones": 5526,
+        "extra_estacion_h": 10.51,
+        "calidad_espresso_media": 0.9209,
+        "compras": 3712,
+        "espera_p90": 6.96
+      }
+    ]
+  }
+]
