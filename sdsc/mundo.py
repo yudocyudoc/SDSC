@@ -13,6 +13,7 @@ import numpy as np
 from .local import Local
 from .aprendizaje import Equipo, tarea
 from . import mexico, urbano, variacion, clientela, llegadas, servicio, deterioro, abasto
+from . import surtido as eleccion
 from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
@@ -185,6 +186,9 @@ def simular(cfg, *, entorno=None):
     ps = servicio.parametros(cfg)
     pd = deterioro.parametros(cfg)
     pa = abasto.parametros(cfg)
+    pu = eleccion.parametros(cfg)
+    if pu is None and any(c["tipo"]=="surtido" for c in cfg["cambios"]):
+        raise ValueError("cambio surtido requiere configuración surtido")
     if pa is None and any(c["tipo"] == "abasto" for c in cfg["cambios"]):
         raise ValueError("cambio de abasto requiere configuración de abasto")
     condicion = deterioro.Condicion(pd, cfg["estaciones"]) if pd is not None else None
@@ -199,6 +203,9 @@ def simular(cfg, *, entorno=None):
     variacion.validar(varia)
     animo, vive = variacion.Dias(varia), varia.get("equipo")
     P["id"] = np.arange(n)
+    if pu is not None:
+        compromiso=azar(s,-999,89).random(n)
+        desconfianza=np.zeros(n)
     hab, mem, cal = P["habito"], P["memoria"], P["calidad"]
 
     from . import barrio, pagos, operacion
@@ -234,6 +241,8 @@ def simular(cfg, *, entorno=None):
         R["condicion_real"] = []
     if pa:
         R["abasto_real"], R["pedidos_insumos"], R["faltantes_real"] = [], [], []
+    if pu is not None:
+        R["surtido_real"],R["experiencia_surtido_real"],R["surtido_diario"] = [],[],[]
     if cfg.get("perfil") not in (None, "cdmx-v1"):
         raise ValueError("perfil desconocido")
     mx = cfg.get("perfil") == "cdmx-v1"
@@ -272,6 +281,9 @@ def simular(cfg, *, entorno=None):
             se_van = np.flatnonzero(azar(s, d, 83).random(n) < varia["clientes"]["rotacion_mes"])
             nuevos = poblacion(dict(cfg, semilla=int(azar(s, d, 83).integers(2**31))))
             variacion.mudar(P, nuevos, se_van, generacion, n, compras28)
+            if pu is not None:
+                compromiso[se_van]=azar(s,d,89).random(n)[se_van]
+                desconfianza[se_van]=0.
             if financiero:
                 afinidad[se_van] = azar(s, d, 87).random(n)[se_van]
         if financiero:
@@ -330,6 +342,12 @@ def simular(cfg, *, entorno=None):
         t = P["tipo"]
         reaccion = urban["sensibilidad_espera"] if urban else 1.
         u = P["ganas"] + pc["peso_habito"] * hab - pc["peso_espera"] * reaccion * mem / P["paciencia"] + pc["peso_calidad"] * (cal - 1)
+        if pu is not None:
+            desconfianza=eleccion.olvidar(desconfianza,pu)
+            if pu["peso_retorno"]:
+                u -= pu["peso_retorno"]*desconfianza
+            ofrece=eleccion.politica(pu,vigentes(cfg,f,"surtido"))
+            sorteo_surtido=azar(s,d,88).random(n)
         u = u - 1.7 * P["sens_precio"] * (rel - 1) - (np.array(urban["lluvia"])[t] if urban else .035) * min(lluvia, 20)
         if urban and dow >= 5:
             u += np.array(urban["semana_sabado" if dow == 5 else "semana_domingo"])[t]
@@ -395,6 +413,7 @@ def simular(cfg, *, entorno=None):
         if aprender:
             aprender.abrir(fs, turnos)
         V, Q, fila, cola = {}, [], deque(), deque()
+        experiencias_surtido = {} if pu is not None else None
         libres = {"caja": [], "barra": []}
         est_libres = min([c["numero"] for c in vigentes(cfg, f, "estaciones")][-1:], default=cfg["estaciones"])
         extracciones, extra_maquina_s, expuestos = 0, 0., set()
@@ -465,12 +484,24 @@ def simular(cfg, *, entorno=None):
                     if a in ("americano","espresso"):
                         if hay("cafe_del_dia", i): out[j]="cafe_del_dia"
                         break
+            lineas_surtido=[]
             for a in out:
+                original,oferta = a,None
                 if not hay(a, i):
                     if pa and real:
                         R["faltantes_real"].append(dict(fecha=fs,segundo=tt,persona=int(i),articulo=a,
                             insumos=";".join(k for k,q in receta(a,i).items() if stock[k]<q)))
-                    continue
+                    if pu is not None:
+                        oferta=eleccion.ofrecer(a,lambda b:hay(b,i),precio,pu,ofrece)
+                        if oferta is not None and eleccion.acepta(pu,compromiso[i],sorteo_surtido[i]):
+                            a=oferta
+                        else:
+                            lineas_surtido.append(dict(solicitado=original,ofrecido=oferta,elegido=None))
+                            continue
+                    else:
+                        continue
+                if pu is not None:
+                    lineas_surtido.append(dict(solicitado=original,ofrecido=oferta,elegido=a))
                 for k, q in receta(a, i).items():
                     usa = min(stock[k], q * (svc[i, 3] ** .3 * 1.05 if k.endswith(("_g", "_ml")) else 1))
                     stock[k] -= usa
@@ -478,6 +509,8 @@ def simular(cfg, *, entorno=None):
                     if k in pan:
                         ventas_pan[k] += 1
                 hechos.append(a)
+            if pu is not None:
+                experiencias_surtido[i]=(tt,lineas_surtido)
             return hechos
 
         def trazar_servicio(x, nombre, tt, dur, unidades=1):
@@ -853,6 +886,37 @@ def simular(cfg, *, entorno=None):
             calidad_compra = calidad_visita[compras] if isinstance(calidad_visita, np.ndarray) else calidad_visita
             cal[bebio] += pc["actualiza_calidad"] * (calidad_compra - cal[bebio])
             compra_hoy[bebio] = True
+        if pu is not None:
+            pedidas=faltantes=ofertas=sustituidas=omitidas=pagadas=0
+            for i,(tt,lineas) in experiencias_surtido.items():
+                nivel=float(desconfianza[i])
+                dolor=eleccion.severidad(lineas,float(compromiso[i]),pu)
+                desconfianza[i]=eleccion.actualizar(nivel,dolor,pu)
+                pagado=V[i]["resultado"]=="compro"
+                n_p=len(lineas)
+                n_f=sum(x["elegido"]!=x["solicitado"] for x in lineas)
+                n_o=sum(x["ofrecido"] is not None for x in lineas)
+                n_s=sum(x["elegido"] is not None and x["elegido"]!=x["solicitado"] for x in lineas)
+                n_m=sum(x["elegido"] is None for x in lineas)
+                pedidas+=n_p; faltantes+=n_f; ofertas+=n_o; sustituidas+=n_s; omitidas+=n_m
+                pagadas+=n_s if pagado else 0
+                assert n_f==n_s+n_m and 0<=desconfianza[i]<=1
+                if real:
+                    id_cliente=int(P["id"][i])
+                    R["surtido_real"].extend(dict(fecha=fs,segundo=tt,cliente=id_cliente,
+                         canal=V[i]["canal"],orden=j,pagado=pagado,**x) for j,x in enumerate(lineas))
+                    R["experiencia_surtido_real"].append(dict(fecha=fs,segundo=tt,cliente=id_cliente,
+                         canal=V[i]["canal"],pedidas=n_p,faltantes=n_f,ofertas=n_o,
+                         sustituidas=n_s,omitidas=n_m,pago_observado=pagado,
+                         compromiso=float(compromiso[i]),severidad=dolor,
+                         desconfianza_inicio=nivel,desconfianza_fin=float(desconfianza[i]),
+                         primer_articulo=lineas[0]["solicitado"] if lineas else "",
+                         agotados=";".join(x["solicitado"] for x in lineas if x["elegido"]!=x["solicitado"])))
+            if real:
+                R["surtido_diario"].append(dict(fecha=fs,pedidas=pedidas,faltantes=faltantes,
+                     ofertas=ofertas,sustituidas=sustituidas,omitidas=omitidas,sustituciones_pagadas=pagadas,
+                     desconfianza_media=float(desconfianza.mean()),
+                     poblacion_con_desconfianza=int((desconfianza>0.01).sum())))
         compras28.append(compra_hoy)
         # --- cierre: merma, conteo y pedidos ---
         merma = dict.fromkeys(stock, 0.0)

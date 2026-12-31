@@ -11,7 +11,7 @@ from .mundo import horario
 
 from .registros import generar
 
-CAMPO = {"banqueta", "muestra", "observacion"}
+CAMPO = {"banqueta", "muestra", "observacion", "muestra_surtido"}
 
 # Proyecciones explícitas. Nunca exponer folios correlativos del motor.
 COLUMNAS = {
@@ -21,10 +21,11 @@ COLUMNAS = {
     "sensor": "fecha hora entradas personas_en_fila",
     "salon": "fecha hora mesas plazas ocupadas sentados limpieza",
     "comandas": "fecha hora_emision hora_cierre articulo",
+    "muestra_surtido": "fecha hora primer_articulo agotados pedidas faltantes ofertas sustituidas omitidas pago_observado",
     "inventario": "fecha insumo tipo cantidad unidad",
     "pedidos_insumos": "fecha insumo cantidad cantidad_confirmada unidad fecha_prevista",
 }
-COSTOS = dict(inventario=1,pedidos_insumos=1,observacion=3,cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
+COSTOS = dict(muestra_surtido=3,inventario=1,pedidos_insumos=1,observacion=3,cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
 
 
 class Sesion:
@@ -73,6 +74,8 @@ class Sesion:
                  int(t["entrada"][:2])*60-int(t["entrada"][3:5])) * oferta["salario_hora_mxn"]/60, 2))
                 for t in self.datos.get("turnos", []) if t["persona_id"] == "__extra__"]
             adicional["personal"] = oferta
+        if "surtido" in e["cfg"]:
+            adicional["politicas_surtido"] = ["ofrecer_alternativas"]
         if "abasto" in e["cfg"]:
             adicional["politicas_abasto"] = ["punto_factor","meta_factor","pan_factor"]
         return dict(**adicional, hasta=e["cfg"]["fin"], saldo=e["saldo"], cupo=e["cupo"],
@@ -167,8 +170,9 @@ class Sesion:
         e = self.estado
         laboral = peticion.get("accion") in personal.ACCIONES
         abasto = peticion.get("accion") == "abasto"
+        surtido = peticion.get("accion") == "surtido"
         claves = {"dias","accion","prediccion"}
-        if laboral or abasto:
+        if laboral or abasto or surtido:
             claves.add("plan")
         if not e["cupo"] or set(peticion) != claves:
             raise ValueError
@@ -178,7 +182,7 @@ class Sesion:
         acciones = {"observar":None, "caja_rapida":dict(tipo="local", demora_caja=.7),
                     "estacion_extra":dict(tipo="estaciones",numero=e["cfg"]["estaciones"]+1),
                     "descuento":dict(tipo="precio",factor=.9)}
-        if not isinstance(accion,str) or (not laboral and not abasto and accion not in acciones):
+        if not isinstance(accion,str) or (not laboral and not abasto and not surtido and accion not in acciones):
             raise ValueError
         cfg = json.loads(json.dumps(e["cfg"]))
         ayer = date.fromisoformat(cfg["fin"])
@@ -190,6 +194,15 @@ class Sesion:
             if "barrio" not in cfg:
                 raise ValueError
             personal.aplicar(cfg, accion, peticion["plan"], fechas)
+        elif surtido:
+            from .surtido import parametros, politica
+            base=parametros(cfg)
+            plan=peticion["plan"]
+            if base is None or not isinstance(plan,dict) or set(plan)!={"ofrecer_alternativas"}:
+                raise ValueError("política de surtido inválida")
+            cambio=dict(plan,tipo="surtido",desde=fechas[0],hasta=fechas[-1])
+            politica(base,[cambio])
+            cfg["cambios"].append(cambio)
         elif abasto:
             from .abasto import parametros, politica
             base = parametros(cfg)

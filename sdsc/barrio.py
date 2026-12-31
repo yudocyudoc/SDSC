@@ -34,6 +34,7 @@ UNIDADES = {
     "contexto":"Día local, lluvia en mm y máxima en °C.",
     "banqueta":"Pasos de personas frente al local por 15 min, incluye quienes entran.",
     "muestra":"Grupo presencial seguido desde llegada hasta desenlace. Espera hasta entrega sólo si compró.",
+    "muestra_surtido":"Muestra presencial en caja; líneas solicitadas, no disponibles, ofertas, sustituciones y omisiones. Pago observado. No mide confianza.",
     "terminal":"Cobro presencial con tarjeta en MXN. Folio conciliable con POS.",
     "entrevista":"Declaración del encargado. No equivale a una medición.",
 }
@@ -130,6 +131,16 @@ def observar(p, R, T, azar, hora):
         pago = bool(v["ticket"])
         T["muestra"].append(dict(fecha=v["dia"], hora=hora(v["llega"]),integrantes=max(1,n),
             pago_observado=pago, espera_min=round(max(0,v["espera_min"]+r.normal(0,.25)),1) if pago else None))
+    if "experiencia_surtido_real" in R:
+        T["muestra_surtido"]=[]
+        for x in R["experiencia_surtido_real"]:
+            if x["canal"]=="delivery" or not programado("muestra_surtido",x["fecha"],x["segundo"]):
+                continue
+            r=azar(x["fecha"],91)
+            if r.random() >= p["muestreo"] or r.random()<p["omision"]:
+                continue
+            T["muestra_surtido"].append(dict(fecha=x["fecha"],hora=hora(x["segundo"]),
+                **{k:x[k] for k in ("primer_articulo","agotados","pedidas","faltantes","ofertas","sustituidas","omitidas","pago_observado")}))
     pagos = defaultdict(int)
     for f, tk, t, _, importe, medio, *_ in R["lineas"]:
         if medio=="tarjeta":

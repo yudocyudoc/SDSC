@@ -25,9 +25,10 @@ from . import pagos, barrio
 EXTRAS = EXTRAS | {k:v.split() for k,v in barrio.COLUMNAS.items()} | {k:v.split() for k,v in pagos.COLUMNAS.items()}
 TABLAS = BASE | EXTRAS
 
-NUM = {"formados","articulos_pendientes","salidas","peatones","integrantes","espera_min","cantidad_confirmada","parte","propina","importe","comision","fondo","contado","esperado","diferencia","grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
+NUM = {"pedidas","faltantes","ofertas","sustituidas","omitidas","formados","articulos_pendientes","salidas","peatones","integrantes","espera_min","cantidad_confirmada","parte","propina","importe","comision","fondo","contado","esperado","diferencia","grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
 # lo que una persona dueña podría probar en su negocio
 CAMBIOS = {
+    "surtido": {"ofrecer_alternativas"},
     "abasto": {"punto_factor", "meta_factor", "pan_factor"},
     "operacion": {"lote", "orientacion", "tareas", "justicia"},
     "local": {"mesas","delivery","adaptar","umbral_fila","limpieza","demora_caja"},
@@ -62,14 +63,15 @@ class Almacen:
         cfg = json.loads((self.raiz/"casos"/f"{caso}.json").read_text(encoding="utf-8"))
         fuentes = [t for t in TABLAS if (self.raiz/"datos"/caso/f"{t}.csv").is_file()]
         cambios = {k:sorted(v) for k,v in CAMBIOS.items()
-                   if k not in ("abasto","local","operacion") or k in cfg}
+                   if k not in ("abasto","local","operacion","surtido") or k in cfg}
         return dict(caso=caso, fuentes=fuentes, cambios=cambios)
 
     def _base(self, tablas):
         db = sqlite3.connect(":memory:", check_same_thread=False)
         for t, cols in TABLAS.items():
             db.execute(f"create table {t} ({', '.join(c + (' numeric' if c in NUM else ' text') for c in cols)})")
-            db.executemany(f"insert into {t} values ({','.join('?' * len(cols))})", ([f.get(c) for c in cols] for f in tablas.get(t, [])))
+            db.executemany(f"insert into {t} values ({','.join('?' * len(cols))})", ([str(f[c]) if c=="pago_observado" and type(f.get(c)) is bool else f.get(c)
+                             for c in cols] for f in tablas.get(t, [])))
             if "fecha" in cols:
                 db.execute(f"create index i_{t} on {t}(fecha)")
         return db
@@ -159,6 +161,15 @@ class Almacen:
         e = {"caso": p["caso"], "cambio": c, "hasta": fecha(p.get("hasta")), "prediccion": p.get("prediccion")}
         with self.candado:
             cfg = self._config(e)
+            if c and c["tipo"] == "surtido":
+                from .surtido import parametros, politica
+                try:
+                    base=parametros(cfg)
+                    if base is None:
+                        raise ValueError("el caso no admite política de surtido")
+                    politica(base,[c])
+                except (ValueError,TypeError) as exc:
+                    raise Malo(str(exc)) from None
             if c and c["tipo"] == "abasto":
                 from .abasto import parametros, politica
                 try:

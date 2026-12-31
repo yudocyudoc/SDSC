@@ -174,3 +174,13 @@ políticas de compra; `python -m sdsc.generar_abasto --semilla 1234 --salida /tm
 API local: `GET /capacidades/{caso}`, tabla `pedidos_insumos` y cambio
 `abasto`. Custodio: fuentes autorizables e intervención futura de abasto
 solo para casos habilitados. No exponen las trazas privadas.
+
+### Surtido, sustitución y retorno
+
+[Fase 6: antecedentes, escenarios, resultados y API](docs/surtido-evidencia.md).
+Mecanismo opcional de elección y desconfianza en la disponibilidad,
+separado de calidad y espera. Generador:
+`python -m sdsc.generar_surtido --semilla 1234 --salida /tmp/surtido`.
+Observación pública `muestra_surtido` (prospectiva en custodio) y
+política `surtido` para habilitar ofertas. Las trazas individuales y
+la memoria verdadera permanecen privadas.

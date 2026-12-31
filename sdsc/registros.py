@@ -20,6 +20,7 @@ EXTRAS = {
     "envios": ["fecha", "ticket_id", "solicitud", "listo", "recibido"],
     "costos": ["fecha", "gastos_app", "nomina", "variable", "fijo", "refuerzo"],
     "conteo": ["fecha", "hora", "no_se_formo", "abandono", "sin_mesa"],
+    "muestra_surtido": ["fecha","hora","primer_articulo","agotados","pedidas","faltantes","ofertas","sustituidas","omitidas","pago_observado"],
     "pedidos_insumos": ["fecha", "insumo", "cantidad", "cantidad_confirmada", "unidad", "fecha_prevista"],
 }
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -127,7 +128,7 @@ def registrar(cfg, R):
             base = 5.1 - .22 * v["espera_min"] - (1.5 if v["resultado"] != "compro" else 0)
             T["resenas"].append(dict(fecha=v["dia"], estrellas=int(min(5, max(1, round(base + y))))))
     if "salon" in R:
-        T.update({k: [] for k in EXTRAS if k != "pedidos_insumos"})
+        T.update({k: [] for k in EXTRAS if k not in ("pedidos_insumos","muestra_surtido")})
         cuentas = {}
         for v in R["visitas"]:
             if v["ticket"] and not perdidos[v["ticket"]]:

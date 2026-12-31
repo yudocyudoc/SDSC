@@ -10,7 +10,7 @@ from zlib import crc32
 import numpy as np
 
 # Capa a la que pertenece cada uso del azar. Cambiar una semilla de capa deja quietas las otras.
-CAPAS = {"clima": {1}, "demanda": {2, 30, 31, 41, 42, 65, 66, 73, 74, 80, 81, 82}, "clientes": {83, 87},
+CAPAS = {"clima": {1}, "demanda": {2, 30, 31, 41, 42, 65, 66, 73, 74, 80, 81, 82}, "clientes": {83, 87, 88, 89},
          "equipo": {3, 84}, "operacion": {4, 67, 85, 86}}
 CAMPOS = {
     "dia": {"sigma": (0, 1), "memoria": (0, .99)},
