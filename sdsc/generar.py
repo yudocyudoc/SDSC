@@ -41,6 +41,10 @@ def escribir(cfg, raiz="."):
         (verdad/"servicio_real.csv").write_bytes(_csv(R["servicio_real"], campos))
     if R.get("condicion_real"):
         (verdad/"condicion_real.csv").write_bytes(_csv(R["condicion_real"],list(R["condicion_real"][0])))
+    for k,campos in (("abasto_real","fecha insumo caducada en_camino saldo lotes"),
+                     ("faltantes_real","fecha segundo persona articulo insumos")):
+        if k in R:
+            (verdad/f"{k}.csv").write_bytes(_csv(R[k],campos.split()))
     if R.get("operacion"):
         (verdad/"operacion.csv").write_bytes(_csv(R["operacion"],list(R["operacion"][0])))
     if R.get("incidentes"):

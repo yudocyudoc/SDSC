@@ -20,6 +20,7 @@ EXTRAS = {
     "envios": ["fecha", "ticket_id", "solicitud", "listo", "recibido"],
     "costos": ["fecha", "gastos_app", "nomina", "variable", "fijo", "refuerzo"],
     "conteo": ["fecha", "hora", "no_se_formo", "abandono", "sin_mesa"],
+    "pedidos_insumos": ["fecha", "insumo", "cantidad", "cantidad_confirmada", "unidad", "fecha_prevista"],
 }
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 CONFUSION = {"latte": "capuchino", "capuchino": "latte", "americano": "espresso", "latte_avena": "latte", "concha": "croissant"}
@@ -126,7 +127,7 @@ def registrar(cfg, R):
             base = 5.1 - .22 * v["espera_min"] - (1.5 if v["resultado"] != "compro" else 0)
             T["resenas"].append(dict(fecha=v["dia"], estrellas=int(min(5, max(1, round(base + y))))))
     if "salon" in R:
-        T.update({k: [] for k in EXTRAS})
+        T.update({k: [] for k in EXTRAS if k != "pedidos_insumos"})
         cuentas = {}
         for v in R["visitas"]:
             if v["ticket"] and not perdidos[v["ticket"]]:
@@ -149,6 +150,15 @@ def registrar(cfg, R):
     if "pagos" in cfg:
         from .pagos import observar
         observar(cfg, R, T, perdidos, hhmm)
+    if "pedidos_insumos" in R:
+        T["pedidos_insumos"] = []
+        for x in R["pedidos_insumos"]:
+            k = x["insumo"]
+            nom, uni = k.rsplit("_",1) if "_" in k else (k,"pza")
+            div,u = {"g":(1000,"kg"),"ml":(1000,"L")}.get(uni,(1,"pza"))
+            T["pedidos_insumos"].append(dict(fecha=x["fecha"],insumo=nom,
+                cantidad=x["cantidad"]/div,cantidad_confirmada=x["cantidad_confirmada"]/div,
+                unidad=u,fecha_prevista=x["fecha_prevista"]))
     return T
 
 

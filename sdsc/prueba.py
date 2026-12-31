@@ -21,8 +21,10 @@ COLUMNAS = {
     "sensor": "fecha hora entradas personas_en_fila",
     "salon": "fecha hora mesas plazas ocupadas sentados limpieza",
     "comandas": "fecha hora_emision hora_cierre articulo",
+    "inventario": "fecha insumo tipo cantidad unidad",
+    "pedidos_insumos": "fecha insumo cantidad cantidad_confirmada unidad fecha_prevista",
 }
-COSTOS = dict(observacion=3,cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
+COSTOS = dict(inventario=1,pedidos_insumos=1,observacion=3,cobros=1,cortes=1,banco=2,banqueta=2,muestra=3,terminal=2,entrevista=0,pos=0, contexto=1, sensor=2, salon=4, comandas=2)
 
 
 class Sesion:
@@ -30,6 +32,8 @@ class Sesion:
         self.motor = motor
         self.columnas = COLUMNAS.copy()
         self.unidades = barrio.UNIDADES.copy()
+        self.unidades.update(inventario="Compras recibidas, conteos y merma registrada; no inventario real.",
+                             pedidos_insumos="Cantidad pedida y confirmada; fecha prevista, no fecha efectiva.")
         if "pagos" in cfg:
             self.columnas.update(pagos.COLUMNAS)
             self.unidades.update(pagos.UNIDADES)
@@ -49,6 +53,9 @@ class Sesion:
             self.db.close()
             raise ValueError("Sesión anterior al muestreo prospectivo. Usar otra base.")
         self.datos = self.motor(self.estado["cfg"])[0]
+        if "abasto" not in self.estado["cfg"]:
+            self.columnas.pop("inventario")
+            self.columnas.pop("pedidos_insumos")
         self.folios = {}
 
     def guardar(self, estado):
@@ -66,11 +73,13 @@ class Sesion:
                  int(t["entrada"][:2])*60-int(t["entrada"][3:5])) * oferta["salario_hora_mxn"]/60, 2))
                 for t in self.datos.get("turnos", []) if t["persona_id"] == "__extra__"]
             adicional["personal"] = oferta
+        if "abasto" in e["cfg"]:
+            adicional["politicas_abasto"] = ["punto_factor","meta_factor","pan_factor"]
         return dict(**adicional, hasta=e["cfg"]["fin"], saldo=e["saldo"], cupo=e["cupo"],
                     agenda=e["cfg"].get("barrio", {}).get("agenda", []),
                     prospectivas=sorted(CAMPO.intersection(self.datos)),
-                    autorizadas=e["tablas"], tarifas={k:v for k,v in COSTOS.items() if k in self.datos},
-                    unidades={k:v for k,v in self.unidades.items() if k in self.datos})
+                    autorizadas=e["tablas"], tarifas={k:v for k,v in COSTOS.items() if k in self.datos and k in self.columnas},
+                    unidades={k:v for k,v in self.unidades.items() if k in self.datos and k in self.columnas})
 
     def programar(self, tabla, plan):
         e = self.estado
@@ -121,7 +130,7 @@ class Sesion:
 
     def medir(self, tabla, plan=None):
         e = self.estado
-        if tabla not in COSTOS or tabla not in self.datos:
+        if tabla not in COSTOS or tabla not in self.datos or tabla not in self.columnas:
             raise ValueError
         if tabla in CAMPO:
             return self.programar(tabla, plan)
@@ -157,8 +166,9 @@ class Sesion:
     def avanzar(self, peticion):
         e = self.estado
         laboral = peticion.get("accion") in personal.ACCIONES
+        abasto = peticion.get("accion") == "abasto"
         claves = {"dias","accion","prediccion"}
-        if laboral:
+        if laboral or abasto:
             claves.add("plan")
         if not e["cupo"] or set(peticion) != claves:
             raise ValueError
@@ -168,7 +178,7 @@ class Sesion:
         acciones = {"observar":None, "caja_rapida":dict(tipo="local", demora_caja=.7),
                     "estacion_extra":dict(tipo="estaciones",numero=e["cfg"]["estaciones"]+1),
                     "descuento":dict(tipo="precio",factor=.9)}
-        if not isinstance(accion,str) or (not laboral and accion not in acciones):
+        if not isinstance(accion,str) or (not laboral and not abasto and accion not in acciones):
             raise ValueError
         cfg = json.loads(json.dumps(e["cfg"]))
         ayer = date.fromisoformat(cfg["fin"])
@@ -180,6 +190,15 @@ class Sesion:
             if "barrio" not in cfg:
                 raise ValueError
             personal.aplicar(cfg, accion, peticion["plan"], fechas)
+        elif abasto:
+            from .abasto import parametros, politica
+            base = parametros(cfg)
+            plan = peticion["plan"]
+            if base is None or not isinstance(plan,dict) or set(plan)&{"tipo","desde","hasta"}:
+                raise ValueError("política de abasto inválida")
+            cambio = dict(plan,tipo="abasto",desde=fechas[0],hasta=fechas[-1])
+            politica(base,[cambio])
+            cfg["cambios"].append(cambio)
         elif acciones[accion]:
             cfg["cambios"].append(dict(acciones[accion], desde=fechas[0], hasta=fechas[-1]))
         datos = self.motor(cfg)[0]

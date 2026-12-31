@@ -165,3 +165,12 @@ habilidades por tarea, contraste de actividades secundarias. La traza
 realizado, hipótesis separadas de velocidad y calidad, balance y
 traza privada. `python -m sdsc.generar_deterioro --semilla 1234 --salida /tmp/deterioro`
 genera familias privadas cruzables con las tres fases anteriores.
+
+### Abastecimiento y caducidad
+
+[Auditoría, hipótesis y contrato de API](docs/abasto-evidencia.md).
+Mundos opcionales con posición de inventario, vida residual por lote y
+políticas de compra; `python -m sdsc.generar_abasto --semilla 1234 --salida /tmp/abasto`.
+API local: `GET /capacidades/{caso}`, tabla `pedidos_insumos` y cambio
+`abasto`. Custodio: fuentes autorizables e intervención futura de abasto
+solo para casos habilitados. No exponen las trazas privadas.

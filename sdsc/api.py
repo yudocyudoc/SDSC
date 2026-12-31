@@ -1,6 +1,7 @@
 """API local de consulta. Uso: python -m sdsc.api [puerto]
 
 GET  /casos                                    casos, tablas, columnas y fechas
+GET  /capacidades/{caso}                       fuentes presentes y cambios permitidos
 GET  /datos/{caso}/{tabla}?desde&hasta&...     filas; cualquier columna sirve de filtro
 POST /experimentos                             {"caso", "cambio", "hasta", "prediccion"}
 GET  /datos/{caso}/{tabla}?experimento={id}    los mismos registros, con el cambio aplicado
@@ -19,14 +20,15 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 from .mundo import CambioInvalido
 from .registros import TABLAS as BASE, EXTRAS, generar
 
-from . import pagos
+from . import pagos, barrio
 
-EXTRAS = EXTRAS | {k:v.split() for k,v in pagos.COLUMNAS.items()}
+EXTRAS = EXTRAS | {k:v.split() for k,v in barrio.COLUMNAS.items()} | {k:v.split() for k,v in pagos.COLUMNAS.items()}
 TABLAS = BASE | EXTRAS
 
-NUM = {"parte","propina","importe","comision","fondo","contado","esperado","diferencia","grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
+NUM = {"formados","articulos_pendientes","salidas","peatones","integrantes","espera_min","cantidad_confirmada","parte","propina","importe","comision","fondo","contado","esperado","diferencia","grupo","mesas","plazas","ocupadas","sentados","limpieza","no_se_formo","abandono","sin_mesa","gastos_app","nomina","variable","fijo","refuerzo","cantidad", "precio_unitario", "precio", "entradas", "personas_en_fila", "estrellas", "festivo", "lluvia_mm", "temp_max"}
 # lo que una persona dueña podría probar en su negocio
 CAMBIOS = {
+    "abasto": {"punto_factor", "meta_factor", "pan_factor"},
     "operacion": {"lote", "orientacion", "tareas", "justicia"},
     "local": {"mesas","delivery","adaptar","umbral_fila","limpieza","demora_caja"},
     "plantilla": {"quitar", "agregar"}, "precio": {"factor", "articulos"}, "estaciones": {"numero"},
@@ -54,12 +56,22 @@ class Almacen:
             raise Malo("ubicación no registrada", 404)
         return json.loads(ruta.read_text(encoding="utf-8"))
 
+    def capacidades(self, caso):
+        if caso not in self.casos():
+            raise Malo("caso desconocido",404)
+        cfg = json.loads((self.raiz/"casos"/f"{caso}.json").read_text(encoding="utf-8"))
+        fuentes = [t for t in TABLAS if (self.raiz/"datos"/caso/f"{t}.csv").is_file()]
+        cambios = {k:sorted(v) for k,v in CAMBIOS.items()
+                   if k not in ("abasto","local","operacion") or k in cfg}
+        return dict(caso=caso, fuentes=fuentes, cambios=cambios)
+
     def _base(self, tablas):
         db = sqlite3.connect(":memory:", check_same_thread=False)
         for t, cols in TABLAS.items():
             db.execute(f"create table {t} ({', '.join(c + (' numeric' if c in NUM else ' text') for c in cols)})")
             db.executemany(f"insert into {t} values ({','.join('?' * len(cols))})", ([f.get(c) for c in cols] for f in tablas.get(t, [])))
-            db.execute(f"create index i_{t} on {t}(fecha)")
+            if "fecha" in cols:
+                db.execute(f"create index i_{t} on {t}(fecha)")
         return db
 
     def base(self, caso, exp=None):
@@ -104,6 +116,8 @@ class Almacen:
         cond, vals = [], []
         for k, v in q.items():
             if k in ("desde", "hasta"):
+                if "fecha" not in TABLAS[tabla]:
+                    raise Malo("la tabla no tiene fecha")
                 fecha(v)
                 cond.append(f"fecha {'>=' if k == 'desde' else '<='} ?")
             elif k in TABLAS[tabla]:
@@ -121,7 +135,7 @@ class Almacen:
             out = []
             for c in self.casos():
                 db = self.base(c)
-                out.append({"caso": c, "tablas": {t: dict(zip(("filas", "desde", "hasta"), db.execute(f"select count(*), min(fecha), max(fecha) from {t}").fetchone())) | {"columnas": cols} for t, cols in TABLAS.items()}})
+                out.append({"caso": c, "tablas": {t: dict(zip(("filas", "desde", "hasta"), db.execute(f"select count(*), min(fecha), max(fecha) from {t}" if "fecha" in cols else f"select count(*), NULL, NULL from {t}").fetchone())) | {"columnas": cols} for t, cols in TABLAS.items()}})
             return out
 
     def experimentar(self, p):
@@ -140,9 +154,20 @@ class Almacen:
             fecha(c["desde"])
             if "hasta" in c:
                 fecha(c["hasta"])
+                if c["hasta"] < c["desde"]:
+                    raise Malo("hasta precede a desde")
         e = {"caso": p["caso"], "cambio": c, "hasta": fecha(p.get("hasta")), "prediccion": p.get("prediccion")}
         with self.candado:
             cfg = self._config(e)
+            if c and c["tipo"] == "abasto":
+                from .abasto import parametros, politica
+                try:
+                    base = parametros(cfg)
+                    if base is None:
+                        raise ValueError("el caso no admite política de abasto")
+                    politica(base,[c])
+                except (ValueError,TypeError) as exc:
+                    raise Malo(str(exc)) from None
             if c and c["tipo"] == "operacion":
                 from .operacion import validar
                 if "operacion" not in cfg or not CAMBIOS["operacion"].intersection(c):
@@ -210,6 +235,8 @@ def servidor(puerto=8000, raiz="."):
             def f():
                 if p == ["casos"]:
                     return A.resumen()
+                if len(p) == 2 and p[0] == "capacidades":
+                    return A.capacidades(p[1])
                 if len(p) == 2 and p[0] == "ubicacion":
                     return A.ubicacion(p[1])
                 if len(p) == 3 and p[0] == "datos":

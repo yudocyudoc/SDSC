@@ -12,7 +12,7 @@ import numpy as np
 
 from .local import Local
 from .aprendizaje import Equipo, tarea
-from . import mexico, urbano, variacion, clientela, llegadas, servicio, deterioro
+from . import mexico, urbano, variacion, clientela, llegadas, servicio, deterioro, abasto
 from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
@@ -184,6 +184,9 @@ def simular(cfg, *, entorno=None):
     pl = llegadas.parametros(cfg)
     ps = servicio.parametros(cfg)
     pd = deterioro.parametros(cfg)
+    pa = abasto.parametros(cfg)
+    if pa is None and any(c["tipo"] == "abasto" for c in cfg["cambios"]):
+        raise ValueError("cambio de abasto requiere configuración de abasto")
     condicion = deterioro.Condicion(pd, cfg["estaciones"]) if pd is not None else None
     activos = controles(cfg)
     inicial = controles({})
@@ -217,6 +220,9 @@ def simular(cfg, *, entorno=None):
         operacion.validar(op_base)
         menu = dict(menu, cafe_del_dia=(op_base["lote"]["precio"], 0, 0, {}))
     stock = {k: float(v[1]) for k, v in insumos.items()} | {k: 0.0 for k in pan}
+    lotes = {k: abasto.Lotes(pa[v],stock[k],-CALENTAMIENTO)
+             for k,v in (("leche_ml","vida_leche_dias"),("avena_ml","vida_avena_dias"))
+             if pa and pa[v] and k in stock}
     en_camino, compras28 = [], deque(maxlen=28)
     vendido_pan = {k: deque([v * 0.8] * 4, maxlen=4) for k, v in pan.items()}
     R = {k: [] for k in ("visitas", "lineas", "bebidas", "inventario", "turnos", "dias", "fila")}
@@ -226,6 +232,8 @@ def simular(cfg, *, entorno=None):
         R["servicio_real"] = []
     if condicion:
         R["condicion_real"] = []
+    if pa:
+        R["abasto_real"], R["pedidos_insumos"], R["faltantes_real"] = [], [], []
     if cfg.get("perfil") not in (None, "cdmx-v1"):
         raise ValueError("perfil desconocido")
     mx = cfg.get("perfil") == "cdmx-v1"
@@ -295,14 +303,23 @@ def simular(cfg, *, entorno=None):
             orientados=orientacion_s=servicio_lote_s=0
         # --- mañana: llegan compras y pan ---
         apertura = dict(stock)
+        politica_abasto = abasto.politica(pa, vigentes(cfg,f,"abasto")) if pa else None
+        caducada = dict.fromkeys(stock,0.)
+        for k,lote in lotes.items():
+            caducada[k] = lote.caducar(d)
+            stock[k] -= caducada[k]
         entra = dict.fromkeys(stock, 0.0)
         for x in [x for x in en_camino if x[0] <= d]:
             entra[x[1]] += x[2]
             en_camino.remove(x)
         for k, base in pan.items():
             entra[k] += round(1.12 * np.mean(vendido_pan[k])) + 3 if not festivo else base // 3
+            if pa:
+                entra[k] = round(entra[k]*politica_abasto["pan_factor"])
         for k, v in entra.items():
             stock[k] += v
+            if k in lotes:
+                lotes[k].recibir(d,v)
         # --- quién decide venir ---
         precio = carta.copy()
         if op: precio["cafe_del_dia"] = op["lote"]["precio"]
@@ -450,6 +467,9 @@ def simular(cfg, *, entorno=None):
                         break
             for a in out:
                 if not hay(a, i):
+                    if pa and real:
+                        R["faltantes_real"].append(dict(fecha=fs,segundo=tt,persona=int(i),articulo=a,
+                            insumos=";".join(k for k,q in receta(a,i).items() if stock[k]<q)))
                     continue
                 for k, q in receta(a, i).items():
                     usa = min(stock[k], q * (svc[i, 3] ** .3 * 1.05 if k.endswith(("_g", "_ml")) else 1))
@@ -859,16 +879,37 @@ def simular(cfg, *, entorno=None):
                 merma[k] = stock[k]
                 vendido_pan[k].append(max(5, ventas_pan[k]))
             elif k in ("leche_ml", "avena_ml", "cafe_g"):
-                merma[k] = stock[k] * float(rm.beta(1.2, 60))
+                u = float(rm.beta(1.2, 60))
+                if k not in lotes:
+                    merma[k] = stock[k]*u
             stock[k] -= merma[k]
+            if k in lotes:
+                # Consumo neto tras posibles anulaciones; no hay entradas intradía.
+                lotes[k].consumir(apertura[k]+entra[k]-caducada[k]-stock[k])
+                assert abs(lotes[k].total-stock[k]) < 1e-5
+                merma[k] += caducada[k]
             if k in insumos:
                 punto, meta, plazo = insumos[k]
                 falla = [c for c in vigentes(cfg, f, "proveedor") if c["insumo"] == k]
-                if stock[k] + sum(x[2] for x in en_camino if x[1] == k) < punto:
-                    pide = meta - stock[k]
+                pendiente = sum(x[2] for x in en_camino if x[1] == k)
+                if pa:
+                    pedido = abasto.pedir(stock[k],pendiente,punto*politica_abasto["punto_factor"],meta*politica_abasto["meta_factor"])
+                    if pedido:
+                        surtido = round(pedido*falla[0]["surtido"]) if falla else pedido
+                        demora = falla[0].get("retraso",0) if falla else 0
+                        en_camino.append((d+plazo+demora,k,surtido))
+                        if real:
+                            R["pedidos_insumos"].append(dict(fecha=fs,insumo=k,cantidad=pedido,
+                                cantidad_confirmada=surtido, fecha_prevista=(f+timedelta(days=plazo)).isoformat()))
+                elif stock[k] + pendiente < punto:
+                    pide = meta-stock[k]
                     if falla:
-                        pide, plazo = pide * falla[0]["surtido"], plazo + falla[0].get("retraso", 0)
-                    en_camino.append((d + plazo, k, round(pide)))
+                        pide, plazo = pide*falla[0]["surtido"], plazo+falla[0].get("retraso",0)
+                    en_camino.append((d+plazo,k,round(pide)))
+            if pa and real:
+                R["abasto_real"].append(dict(fecha=fs,insumo=k,caducada=caducada[k],
+                    en_camino=sum(x[2] for x in en_camino if x[1]==k),saldo=stock[k],
+                    lotes=len(lotes[k].lotes) if k in lotes else None))
             if k=="cafe_g": merma[k]+=merma_lote
             if real:
                 R["inventario"].append((fs, k, apertura[k], entra[k], consumo[k], merma[k], stock[k]))
