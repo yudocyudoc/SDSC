@@ -114,3 +114,28 @@ La validación debe usar patrones independientes: distribución y cola superior 
 tiempos, proporción que desiste vs abandona, compras, retornos por cohorte,
 y respuesta en un cambio de condiciones. Si una política parece buena solo
 en los mundos con una retroalimentación concreta, debe explicitarse.
+
+## Comprobación de la implementación
+
+- Suite completa: 84 pruebas aprobadas.
+- Comparación de registros y verdad serializados, SHA-256 idéntica antes/después
+  durante siete días (incluido el efecto del calentamiento): caso-01, vivo-reforma,
+  vivo-roma. Esto no demuestra igualdad de todos los posibles casos.
+- Se generaron las 50 configuraciones de ejemplo sin publicar sus semillas/verdad.
+
+Diagnóstico público, no ciego: `python -m herramientas.diagnostico_clientela`.
+Roma histórico, sin otros cambios, 4 semanas iniciales, caja triplemente lenta
+29 enero–11 febrero 2024, seguida de dos semanas con velocidad normal.
+Cada fila compara con el mismo perfil sin ralentizar; todas las visitas del
+periodo anterior fueron idénticas dentro del par.
+
+| Perfil | Visitas durante la racha (sin/con) | Visitas después (sin/con) | Compras después (sin/con) |
+| --- | ---: | ---: | ---: |
+| Histórico | 2582 / 2292 | 2523 / 2085 | 2093 / 1796 |
+| Sin retorno | 1792 / 1792 | 1713 / 1713 | 1491 / 1487 |
+| Retorno débil | 2327 / 2216 | 2170 / 1997 | 1825 / 1709 |
+| Retorno fuerte | 1772 / 1538 | 1650 / 1354 | 1458 / 1237 |
+
+No es un examen de realismo externo, ni una calibración del arrastre.
+La demanda basal cambia entre perfiles: el efecto de memoria se evalúa
+respecto del control propio, no comparando los ingresos brutos entre filas.
