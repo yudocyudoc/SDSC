@@ -133,3 +133,11 @@ Cinco nuevas historias (`rico-*`) con café de lote, orientación, tareas secund
 ### Cafeterías con vida propia
 
 Cinco casos `vivo-*`: días buenos y malos, ráfagas, equipo que descansa y se enferma, máquinas que fallan y clientes que se mudan. Incluye semillas por capa. [Mecanismos, medición contra dos negocios reales y límites](docs/variacion.md).
+
+### Variantes de clientela (investigación de correspondencia)
+
+[Auditoría de evidencia y escenarios](docs/clientela-evidencia.md): parámetros
+opcionales que conservan la referencia histórica; generación privada de familias
+con `python -m sdsc.generar_clientela --semilla 1234 --salida /tmp/clientela`.
+No son cafeterías calibradas a datos locales. Las configuraciones no se entregan
+al modelo investigador.

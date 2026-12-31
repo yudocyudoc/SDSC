@@ -90,7 +90,7 @@ def mudar(P, nuevos, quien, generacion, n, compras28=()):
     for k in P:
         if k not in ("vinculos", "id"):
             P[k][quien] = nuevos[k][quien]
-    P["habito"][quien], P["memoria"][quien], P["calidad"][quien] = 0., 3.5, 1.
+    P["habito"][quien], P["memoria"][quien], P["calidad"][quien] = 0., nuevos["memoria"][quien], 1.
     P["id"][quien] = quien + generacion * n
     # Las visitas de quien ocupaba esta posición del barrio no son del recién llegado.
     for compras in compras28:
