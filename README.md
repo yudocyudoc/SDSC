@@ -141,3 +141,11 @@ opcionales que conservan la referencia histórica; generación privada de famili
 con `python -m sdsc.generar_clientela --semilla 1234 --salida /tmp/clientela`.
 No son cafeterías calibradas a datos locales. Las configuraciones no se entregan
 al modelo investigador.
+
+### Llegadas y grupos
+
+[Auditoría empírica y configuraciones](docs/llegadas-evidencia.md):
+alternativa de tamaños de grupo observada en Portland por tipo de día;
+perfiles de concentración y ráfagas, con valores históricos compatibles.
+`python -m sdsc.generar_llegadas --semilla 1234 --salida /tmp/llegadas`
+genera configuraciones privadas; admite cruce con perfiles de clientela.

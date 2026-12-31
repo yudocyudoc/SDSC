@@ -60,7 +60,9 @@ class Personal(unittest.TestCase):
         self.s.avanzar(dict(dias=2, accion="observar", prediccion="sin cambio"))
         self.assertEqual([x["fecha"] for x in self.s.leer("observacion")], [DIA]*12)
 
-    def test_movimientos(self):
+    @patch("sdsc.prueba.secrets.randbits", return_value=0)
+    def test_movimientos(self, _innovaciones):
+        # La prueba examina el movimiento, no una ausencia/retraso aleatorio.
         for p in (pedido("reasignar", codigo="T2"), pedido("mover_turno", codigo="T2",
                   inicio=12, fin=18, fechas=["2027-01-13"], puesto="barra")):
             self.s.avanzar(p)

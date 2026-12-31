@@ -24,7 +24,7 @@ def validar(p):
 
 
 class Local:
-    def __init__(self, p, rng, n, tipos, cierre):
+    def __init__(self, p, rng, n, tipos, cierre, *, grupos=(.59, .28, .09, .04)):
         validar(p)
         self.p = p
         self.cierre = cierre
@@ -34,7 +34,7 @@ class Local:
         self.ocupantes = [0] * len(self.mesas)
         self.fotos = []
         self.azar = rng.random((n, 5))
-        self.grupos = rng.choice([1, 2, 3, 4], n, p=[.59, .28, .09, .04])
+        self.grupos = rng.choice([1, 2, 3, 4], n, p=grupos)
         self.duracion = rng.normal(0, .5, n)
         self.tipos = tipos
         self.envios = []

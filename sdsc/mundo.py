@@ -12,7 +12,7 @@ import numpy as np
 
 from .local import Local
 from .aprendizaje import Equipo, tarea
-from . import mexico, urbano, variacion, clientela
+from . import mexico, urbano, variacion, clientela, llegadas
 from .mecanismos import controles, recordar, semilla_dia
 
 CALENTAMIENTO = 140  # días previos que se simulan y se descartan
@@ -61,14 +61,15 @@ def poblacion(cfg):
     n, r = cfg["personas"], azar(cfg["semilla"], -999, 0)
     u = cfg.get("urbano")
     pc = clientela.parametros(cfg)
+    pl = llegadas.parametros(cfg)
     tipo = r.choice(4, n, p=u["mezcla"] if u else [0.40, 0.33, 0.15, 0.12])
     hora = np.array(u["hora"] if u else [8.6, 11.0, 13.5, 11.5])[tipo] + r.normal(0, np.array(u["dispersion"] if u else [0.7, 2.9, 2.8, 2.2])[tipo])
     tarde = (r.random(n) < np.array(u["tarde"])[tipo]) if u else (tipo != 0) & (r.random(n) < 0.42)  # café y pan de la tarde
-    hora = np.where(tarde, r.normal(17.9, 0.9, n), hora)
+    hora = np.where(tarde, r.normal(pl["hora_tarde_media_h"], pl["hora_tarde_sigma_h"], n), hora)
     gusto = np.array([r.dirichlet([0.35, 1.3, 1.1, 1.5, 0.5, 0.4, 0.4]) for _ in range(n)])
     P = {
         "tipo": tipo, "hora": hora, "gusto": gusto.cumsum(1),
-        "ganas": r.normal(-4.35, 1.0, n),
+        "ganas": r.normal(pl["ganas_media_logit"], pl["ganas_sigma_logit"], n),
         "paciencia": r.lognormal(np.log(pc["paciencia_mediana_min"]), pc["paciencia_sigma_log"], n) * np.where(tipo == 0, pc["paciencia_oficina"], pc["paciencia_otros"]),
         "sens_precio": r.lognormal(0, 0.4, n) * np.where(tipo == 2, 1.6, 1.0),
         "come": r.beta(2, 5, n), "socio": r.random(n) < 0.18,
@@ -180,6 +181,7 @@ def turnos_del_dia(cfg, fecha, d):
 
 def simular(cfg, *, entorno=None):
     pc = clientela.parametros(cfg)
+    pl = llegadas.parametros(cfg)
     activos = controles(cfg)
     inicial = controles({})
     ini, fin = date.fromisoformat(cfg["inicio"]), date.fromisoformat(cfg["fin"])
@@ -316,13 +318,14 @@ def simular(cfg, *, entorno=None):
         for c in vigentes(cfg, f, "competencia"):
             u = u - c["fuerza"] * P["cerca_rival"]
         r = azar(s, d, 2)
-        uno, hora, gusto, come, pide2, ruido, paga, svc = (r.random(n), r.normal(0, .42, n), r.random(n),
+        uno, hora, gusto, come, pide2, ruido, paga, svc = (r.random(n), r.normal(0, pl["hora_visita_sigma_h"], n), r.random(n),
             r.random((n, 2)), r.random(n), r.lognormal(0, pc["variacion_visita_sigma_log"], n), r.random(n), r.lognormal(0, .28, (n, 4)))
         if "local" in cfg:
             u += np.log(cfg["local"]["demanda"])
         llega = (P["hora"] + hora) * 3600
         if varia:
-            extra, llega = animo.efecto(azar, s, d, f, llega, abre, cierra)
+            extra, lleva = animo.efecto(azar, s, d, f, llega, abre, cierra)
+            llega = llegadas.limitar_rafagas(llega, lleva, abre, cierra) if pl["rafagas_conservar_horario"] else lleva
             u = u + extra
         deseo = 1 / (1 + np.exp(-u))
         viene = np.ones(n, dtype=bool) if perfil else uno < deseo
@@ -334,7 +337,7 @@ def simular(cfg, *, entorno=None):
             params = dict(cfg["local"])
             for cambio in vigentes(cfg, f, "local"):
                 params.update({k:v for k,v in cambio.items() if k not in ("tipo","desde","hasta")})
-            local = Local(params, azar(s,d,30), n, t, cierra)
+            local = Local(params, azar(s,d,30), n, t, cierra, grupos=llegadas.grupos(pl, dow))
             if perfil:
                 dia = perfil.copy()
                 for cambio in vigentes(cfg, f, "calle"):
